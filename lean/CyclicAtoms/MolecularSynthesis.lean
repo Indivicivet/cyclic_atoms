@@ -1,15 +1,8 @@
-import CyclicAtoms.Defs
-import CyclicAtoms.FormulaPermutations
+import CyclicAtoms.PrimeGeometry
 
 namespace CyclicAtoms.GeneralSynthesis
 
-open UniversalSynthesis
-
-def Elements (p q r : ℕ) (C : Config) : Prop :=
-  ∀ a ∈ C, a.p = p ∨ a.p = q ∨ a.p = r
-
-def configFormula (p q r : ℕ) (C : Config) : Formula :=
-  ![(C.multiplicity p : ℤ), (C.multiplicity q : ℤ), (C.multiplicity r : ℤ)]
+open UniversalSynthesis PrimeGeometry
 
 structure Molecule (p q r : ℕ) where
   config : Config
@@ -30,8 +23,7 @@ theorem multiplicity_zero_of_other {p q r : ℕ} {C : Config}
     simp [hne]
   simp [Config.multiplicity, hfilter]
 
-/-- Every stock entry is an actual molecule from the original definition.
-The replacement rule conserves all natural-number element counts. -/
+/-- `2→2` molecular stock replacement conserving every element multiplicity. -/
 inductive MolecularStep (p q r : ℕ) :
     Multiset (Molecule p q r) → Multiset (Molecule p q r) → Prop
   | replace (x y z w : Molecule p q r) (rest : Multiset (Molecule p q r))
@@ -78,8 +70,7 @@ theorem formula_balance_conserves {p q r : ℕ} (x y z w : Molecule p q r)
   by_cases hp : e = p
   · subst e
     have he := congrFun h 0
-    simp only [Molecule.formula, configFormula, Pi.add_apply,
-      Matrix.cons_val_zero] at he
+    simp only [Molecule.formula, configFormula, Pi.add_apply, Matrix.cons_val_zero] at he
     exact_mod_cast he
   by_cases hq : e = q
   · subst e
@@ -145,9 +136,8 @@ theorem feed_valid (p q r : ℕ) (pair : Fin 3) :
     fin_cases pair <;> simp [feedPair, List.subset_def]
   exact hsubset hf
 
-/-- Lift the symbolic synthesis theorem once geometric classification and
-realization have been proved. The original requested molecule is selected
-whenever its formula appears, so the conclusion preserves its isomer. -/
+/-- Lift formula-level synthesis to molecular stocks, preserving `target` itself
+whenever its formula is realized. -/
 theorem synthesis_of_classification_and_realization (p q r : ℕ)
     (hp : 2 ≤ p) (hq : 2 ≤ q) (hr : 2 ≤ r)
     (hpq : p ≠ q) (hpr : p ≠ r) (hqr : q ≠ r)
@@ -168,7 +158,7 @@ theorem synthesis_of_classification_and_realization (p q r : ℕ)
       exact ht.symm
     · simp only [realize, if_neg ht, dif_pos hf]
       exact Classical.choose_spec (realizable f hf)
-  obtain ⟨initial, final, hi, hc, ht⟩ := universal_synthesis_unordered p q r
+  obtain ⟨initial, final, hi, hc, ht⟩ := universal_synthesis p q r
     hp hq hr hpq hpr hqr pair target.formula (classify target)
   refine ⟨initial.map realize, final.map realize, ?_, ?_, ?_⟩
   · intro m hm

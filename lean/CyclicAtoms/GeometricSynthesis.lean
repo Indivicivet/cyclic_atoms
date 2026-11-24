@@ -197,7 +197,7 @@ theorem inventory_stock (stock : List Molecule357) :
   simp only [List.map_map, stockCount, Molecule357.formula, configFormula,
     Function.comp_def]
 
-/-- The endpoint rule conserves every element, not just an unspecified invariant. -/
+/-- The endpoint rule conserves every element. -/
 theorem MolecularStep.conserves {a b : List Molecule357} (h : MolecularStep a b) (q : Nat) :
     stockCount a q = stockCount b q := by
   cases h with
@@ -357,7 +357,7 @@ theorem synthesis_geometric (p : Fin 3) (target : Molecule357)
     · exact List.mem_map.mpr ⟨target.formula, List.contains_iff_mem.mp hplan.2,
         realizeFor_target target⟩
 
-/-- End-to-end theorem: only the original molecule and element-set hypotheses remain. -/
+/-- Every molecule using only `{3,5,7}` can be synthesized from any binary feed pair. -/
 theorem every_original_molecule_synthesizable357 (C : Config)
     (hm : IsMolecule C) (hC : Elements357 C)
     (h3 : C.HasElement 3) (h5 : C.HasElement 5) (h7 : C.HasElement 7) (p : Fin 3) :
@@ -365,8 +365,8 @@ theorem every_original_molecule_synthesizable357 (C : Config)
   synthesis_geometric p ⟨C, hm, hC⟩
     (every_original_molecule_synthesizable_formula357 C hm hC h3 h5 h7 p)
 
-/-- Main end-to-end theorem: any molecule using only elements from {3,5,7}
-(1-, 2-, or 3-element) can be synthesized from any binary feed pair via 2→2 steps. -/
+/-- Any molecule using only elements from `{3,5,7}` (1-, 2-, or 3-element)
+can be synthesized from any binary feed pair via `2→2` steps. -/
 theorem every_molecule_with_elements357 (C : Config) (hm : IsMolecule C)
     (helements : ∀ q : Nat, C.HasElement q → q = 3 ∨ q = 5 ∨ q = 7) (p : Fin 3) :
     ∃ initial final : List Molecule357,

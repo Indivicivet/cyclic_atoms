@@ -18,7 +18,7 @@ $$
 
 ### Classification and realization
 
-Every molecule (`IsMolecule C`) with elements in `{p, q, r}` aligns by connectedness to a translate of the `pqr` circle grid, identified via CRT with `Zp × Zq × Zr`.
+Every molecule with elements in `{p, q, r}` aligns by connectedness to a translate of the `pqr` circle grid, identified via CRT with `Zp × Zq × Zr`.
 
 - If two atoms coincide on the same line, identical-atom isolation forces `C` to be one of the three two-atom dimers `Dp`, `Dq`, or `Dr`.
 - Otherwise, each coordinate line appears at most once and exact pairing gives `A(y,z) xor B(x,z) xor C(x,y) = 0`, whose solution is the parity parameterization. If one element is absent, connectedness confines `C` to a single coordinate slice, giving `Mpq`, `Mpr`, or `Mqr`.
@@ -40,7 +40,7 @@ Finally, each use of an intermediate can be prepared on fresh feed copies (conca
 
 ## Lean formalization
 
-`GeneralSynthesis.every_molecule_with_elements` in [GeneralSynthesis.lean](lean/CyclicAtoms/GeneralSynthesis.lean) formalizes this entire theorem from the original `IsMolecule` definition in [Defs.lean](lean/CyclicAtoms/Defs.lean), and `GeneralSynthesis.valid_iff_original_molecule` proves the equivalence between the parity formula catalog `Valid` and existence of an original `IsMolecule` configuration. The proof uses only `[propext, Classical.choice, Quot.sound]` (no `native_decide`, custom axioms, or `sorry`). See [PROOF_AUDIT.md](lean/PROOF_AUDIT.md) for the module map.
+`GeneralSynthesis.every_molecule_with_elements` in [GeneralSynthesis.lean](lean/CyclicAtoms/GeneralSynthesis.lean) formalizes this theorem on `IsMolecule` from [Defs.lean](lean/CyclicAtoms/Defs.lean), and `GeneralSynthesis.valid_iff_original_molecule` proves that the parity catalog `Valid` characterizes `IsMolecule` formulas over `{p, q, r}`. The proof uses only `[propext, Classical.choice, Quot.sound]` (no `native_decide`, custom axioms, or `sorry`). See [PROOF_AUDIT.md](lean/PROOF_AUDIT.md) for the module map.
 
 ## Explicit `{3, 5, 7}` certificates
 

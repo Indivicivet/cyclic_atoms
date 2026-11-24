@@ -6,6 +6,12 @@ namespace CyclicAtoms.PrimeGeometry
 
 open Geometry PrimeGrid
 
+def Elements (p q r : ℕ) (C : Config) : Prop :=
+  ∀ a ∈ C, a.p = p ∨ a.p = q ∨ a.p = r
+
+def configFormula (p q r : ℕ) (C : Config) : UniversalSynthesis.Formula :=
+  ![(C.multiplicity p : ℤ), (C.multiplicity q : ℤ), (C.multiplicity r : ℤ)]
+
 structure Parameters where
   p : ℕ
   q : ℕ
@@ -53,9 +59,6 @@ theorem circle_sample (t : Parameters) (θ : Phase) (s : ZMod t.N) :
   rw [grid, ZMod.toAddCircle_apply]
   rfl
 
-def Elements (t : Parameters) (C : Config) : Prop :=
-  ∀ i : Fin C.length, (C.get i).p = t.p ∨ (C.get i).p = t.q ∨ (C.get i).p = t.r
-
 theorem element_dvd (t : Parameters) {e : ℕ} (he : e = t.p ∨ e = t.q ∨ e = t.r) :
     e ∣ t.N := by
   rcases he with rfl | rfl | rfl
@@ -79,20 +82,20 @@ theorem circle_point (t : Parameters) (A : Atom)
   field_simp
   nlinarith [hm]
 
-theorem bond_difference (t : Parameters) {C : Config} (hC : t.Elements C)
+theorem bond_difference (t : Parameters) {C : Config} (hC : Elements t.p t.q t.r C)
     {i j : Fin C.length} (h : BondAdj C i j) :
     ∃ s : ZMod t.N, circle (C.get j).phase = circle (C.get i).phase + t.grid s := by
   obtain ⟨x, _, hi, hj⟩ := h
   obtain ⟨ki, hki⟩ := (hasPoint_iff_circle _ _).mp hi
   obtain ⟨kj, hkj⟩ := (hasPoint_iff_circle _ _).mp hj
-  rw [t.circle_point _ (hC i)] at hki
-  rw [t.circle_point _ (hC j)] at hkj
+  rw [t.circle_point _ (hC _ (List.get_mem C i))] at hki
+  rw [t.circle_point _ (hC _ (List.get_mem C j))] at hkj
   refine ⟨(t.N / (C.get i).p * ki.val : ℕ) - (t.N / (C.get j).p * kj.val : ℕ), ?_⟩
   rw [map_sub]
   have hh := hki.symm.trans hkj
   exact (eq_sub_iff_add_eq.mpr hh.symm).trans (by abel)
 
-theorem reachable_difference (t : Parameters) {C : Config} (hC : t.Elements C)
+theorem reachable_difference (t : Parameters) {C : Config} (hC : Elements t.p t.q t.r C)
     {i j : Fin C.length} (h : BondReachable C i j) :
     ∃ s : ZMod t.N, circle (C.get j).phase = circle (C.get i).phase + t.grid s := by
   induction h with
@@ -102,7 +105,7 @@ theorem reachable_difference (t : Parameters) {C : Config} (hC : t.Elements C)
     obtain ⟨u, hu⟩ := ih
     exact ⟨s + u, by rw [hu, hs, map_add, add_assoc]⟩
 
-theorem alignment (t : Parameters) {C : Config} (hC : t.Elements C) (hc : IsConnected C) :
+theorem alignment (t : Parameters) {C : Config} (hC : Elements t.p t.q t.r C) (hc : IsConnected C) :
     ∃ θ : Phase, ∀ i : Fin C.length, ∃ s : ZMod t.N,
       circle (C.get i).phase = circle θ + t.grid s := by
   let root : Fin C.length := ⟨0, hc.1⟩
@@ -238,15 +241,15 @@ structure Alignment (t : Parameters) (C : Config) where
   points : ∀ i x, (C.get i).hasPoint x ↔ ∃ s : ZMod t.N,
     covers (lines i) (t.coordinates s) ∧ circle x = circle origin + t.grid s
 
-theorem molecule_alignment (t : Parameters) {C : Config} (hC : t.Elements C)
+theorem molecule_alignment (t : Parameters) {C : Config} (hC : Elements t.p t.q t.r C)
     (hm : IsMolecule C) : Nonempty (Alignment t C) := by
   obtain ⟨θ, hθ⟩ := t.alignment hC hm.connected
   choose k hk using hθ
   exact ⟨{
     origin := θ
     lines := fun i => t.lineFor (C.get i).p (t.coordinates (k i))
-    element_eq := fun i => t.lineFor_element _ (hC i) _
-    points := fun i x => t.aligned_atom_points _ (hC i) θ (k i) (hk i) x
+    element_eq := fun i => t.lineFor_element _ (hC _ (List.get_mem C i)) _
+    points := fun i x => t.aligned_atom_points _ (hC _ (List.get_mem C i)) θ (k i) (hk i) x
   }⟩
 
 theorem Alignment.at_sample {t : Parameters} {C : Config} (g : Alignment t C)

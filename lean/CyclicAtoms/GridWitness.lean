@@ -111,18 +111,6 @@ instance {C : Config} (g : GridAlignment C) (t : TreeCertificate) :
   unfold TreeCondition
   infer_instance
 
-theorem reachable_trans {C : Config} {i j k : Fin C.length}
-    (hij : BondReachable C i j) (hjk : BondReachable C j k) : BondReachable C i k := by
-  induction hij with
-  | refl => exact hjk
-  | step h _ ih => exact .step h (ih hjk)
-
-theorem reachable_symm {C : Config} {i j : Fin C.length}
-    (hij : BondReachable C i j) : BondReachable C j i := by
-  induction hij with
-  | refl => exact .refl _
-  | step h _ ih => exact reachable_trans ih (.step (bondAdj_symm C h) (.refl _))
-
 /-- Rank decreases along certified parent edges, so every vertex reaches the root. -/
 theorem GridAlignment.connected_of_tree {C : Config} (g : GridAlignment C)
     (t : TreeCertificate) (ht : TreeCondition g t) : IsConnected C := by
@@ -141,8 +129,8 @@ theorem GridAlignment.connected_of_tree {C : Config} (g : GridAlignment C)
           rw [heq] at hlt
           exact Nat.lt_irrefl _ hlt
         have hp := ih (t.rank (t.parent i)) (by simpa [hri] using hlt) (t.parent i) rfl
-        exact reachable_trans hp (.step (g.bond hne he) (.refl _))
-  exact ⟨ht.1, fun i j => reachable_trans (reachable_symm (hr _ i rfl)) (hr _ j rfl)⟩
+        exact hp.trans (.step (g.bond hne he) (.refl _))
+  exact ⟨ht.1, fun i j => (hr _ i rfl).symm.trans (hr _ j rfl)⟩
 
 /-- Finite occupancy and a tree certificate imply the original infinite-point predicate. -/
 theorem GridAlignment.isMolecule {C : Config} (g : GridAlignment C)

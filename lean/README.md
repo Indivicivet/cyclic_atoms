@@ -1,6 +1,6 @@
 # Lean formalization
 
-Lean 4.19.0 with Mathlib v4.19.0, pinned by `lean-toolchain`, `lakefile.lean`, and `lake-manifest.json`. The original definitions in `Defs.lean` are unchanged.
+Lean 4.19.0 with Mathlib v4.19.0, pinned by `lean-toolchain`, `lakefile.lean`, and `lake-manifest.json`.
 
 ## Usage
 
@@ -16,8 +16,8 @@ Run `lake update` once in `lean/` to fetch dependencies, then `lake build` (or `
 
 `GeneralSynthesis.every_molecule_with_elements` in [`CyclicAtoms/GeneralSynthesis.lean`](CyclicAtoms/GeneralSynthesis.lean) proves that for any three distinct primes `{p, q, r}` in any order (including `2`), any `IsMolecule C` with elements in `{p, q, r}` can be formed from any binary feed pair (`M(p,q)/M(p,r)`, `M(p,q)/M(q,r)`, or `M(p,r)/M(q,r)`) via a `MolecularChain` of element-conserving `2→2` steps (allowing byproducts), producing `C` itself in the final stock. `GeneralSynthesis.valid_iff_original_molecule` proves the equivalence between the parity catalog `Valid` and original `IsMolecule` existence.
 
-- **Synthesis and prime order:** [`UniversalSynthesis.lean`](CyclicAtoms/UniversalSynthesis.lean), [`FormulaPermutations.lean`](CyclicAtoms/FormulaPermutations.lean), [`MolecularSynthesis.lean`](CyclicAtoms/MolecularSynthesis.lean).
-- **Circle geometry, classification, and witnesses:** [`PrimeGeometry.lean`](CyclicAtoms/PrimeGeometry.lean), [`ElementCounting.lean`](CyclicAtoms/ElementCounting.lean), [`PrimeGrid.lean`](CyclicAtoms/PrimeGrid.lean), [`PrimeGridCounting.lean`](CyclicAtoms/PrimeGridCounting.lean), [`PrimeGridClassification.lean`](CyclicAtoms/PrimeGridClassification.lean), [`OriginalClassification.lean`](CyclicAtoms/OriginalClassification.lean), [`PrimeGridRealization.lean`](CyclicAtoms/PrimeGridRealization.lean), [`PrimeMoleculeWitness.lean`](CyclicAtoms/PrimeMoleculeWitness.lean).
+- **Synthesis and stock lifting:** [`UniversalSynthesis.lean`](CyclicAtoms/UniversalSynthesis.lean), [`MolecularSynthesis.lean`](CyclicAtoms/MolecularSynthesis.lean).
+- **Circle geometry, classification, and witnesses:** [`PrimeGeometry.lean`](CyclicAtoms/PrimeGeometry.lean), [`PrimeGrid.lean`](CyclicAtoms/PrimeGrid.lean), [`PrimeGridClassification.lean`](CyclicAtoms/PrimeGridClassification.lean), [`OriginalClassification.lean`](CyclicAtoms/OriginalClassification.lean), [`PrimeGridRealization.lean`](CyclicAtoms/PrimeGridRealization.lean), [`PrimeMoleculeWitness.lean`](CyclicAtoms/PrimeMoleculeWitness.lean).
 
 The general proof uses only `[propext, Classical.choice, Quot.sound]` (no `native_decide`, `sorry`, or custom axioms).
 

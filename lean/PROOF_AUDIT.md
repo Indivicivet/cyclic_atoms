@@ -1,6 +1,6 @@
 # End-to-end synthesis theorem
 
-The general theorem is `CyclicAtoms.GeneralSynthesis.every_molecule_with_elements` in [GeneralSynthesis.lean](CyclicAtoms/GeneralSynthesis.lean), built directly on the unchanged definitions in [Defs.lean](CyclicAtoms/Defs.lean).
+The general theorem is `CyclicAtoms.GeneralSynthesis.every_molecule_with_elements` in [GeneralSynthesis.lean](CyclicAtoms/GeneralSynthesis.lean), built on [Defs.lean](CyclicAtoms/Defs.lean).
 
 ```lean
 theorem every_molecule_with_elements (p q r : ℕ)
@@ -24,12 +24,12 @@ theorem every_molecule_with_elements (p q r : ℕ)
 
 `Molecule p q r` pairs a `Config` with proofs of `IsMolecule config` and `Elements p q r config`. Each `MolecularStep.replace` swaps two molecules in the multiset stock for two molecules with equal element multiplicities (`MolecularStep.conserves` proves conservation of every `e : ℕ`; `MolecularChain.card_eq` proves molecule count is constant). These are closed-endpoint `2→2` steps; continuous trajectories and bond-break bounds are not modeled.
 
-`GeneralSynthesis.valid_iff_original_molecule` proves that `Valid p q r f` holds iff there exists an original `IsMolecule` configuration over `{p, q, r}` with formula `f`.
+`GeneralSynthesis.valid_iff_original_molecule` proves that `Valid p q r f` holds iff there exists an `IsMolecule` configuration over `{p, q, r}` with formula `f`.
 
 ## Module structure
 
-1. **Circle geometry and classification** ([PrimeGeometry.lean](CyclicAtoms/PrimeGeometry.lean), [ElementCounting.lean](CyclicAtoms/ElementCounting.lean), [PrimeGrid.lean](CyclicAtoms/PrimeGrid.lean), [PrimeGridCounting.lean](CyclicAtoms/PrimeGridCounting.lean), [PrimeGridClassification.lean](CyclicAtoms/PrimeGridClassification.lean), [OriginalClassification.lean](CyclicAtoms/OriginalClassification.lean)): Aligns `C` to the `pqr`-grid via CRT; non-injective lines yield an isolated dimer (`Alignment.dimer_of_not_injective`), and injective lines yield `Paired` + `Connected`, hence `Valid p q r`.
-2. **Realization and synthesis lifting** ([PrimeGridRealization.lean](CyclicAtoms/PrimeGridRealization.lean), [PrimeMoleculeWitness.lean](CyclicAtoms/PrimeMoleculeWitness.lean), [UniversalSynthesis.lean](CyclicAtoms/UniversalSynthesis.lean), [FormulaPermutations.lean](CyclicAtoms/FormulaPermutations.lean), [MolecularSynthesis.lean](CyclicAtoms/MolecularSynthesis.lean)): Constructs `IsMolecule` witnesses for every `Valid` formula, proves formula-level `2→2` synthesis for any prime ordering (including `2` in any position), and lifts batches via `synthesis_of_classification_and_realization`, instantiating `C`'s formula with `C` itself.
+1. **Circle geometry and classification** ([PrimeGeometry.lean](CyclicAtoms/PrimeGeometry.lean), [PrimeGrid.lean](CyclicAtoms/PrimeGrid.lean), [PrimeGridClassification.lean](CyclicAtoms/PrimeGridClassification.lean), [OriginalClassification.lean](CyclicAtoms/OriginalClassification.lean)): Aligns `C` to the `pqr`-grid via CRT; non-injective lines yield an isolated dimer (`Alignment.dimer_of_not_injective`), and injective lines yield `Paired` + `Connected`, hence `Valid p q r`.
+2. **Realization and synthesis lifting** ([PrimeGridRealization.lean](CyclicAtoms/PrimeGridRealization.lean), [PrimeMoleculeWitness.lean](CyclicAtoms/PrimeMoleculeWitness.lean), [UniversalSynthesis.lean](CyclicAtoms/UniversalSynthesis.lean), [MolecularSynthesis.lean](CyclicAtoms/MolecularSynthesis.lean)): Constructs `IsMolecule` witnesses for every `Valid` formula, proves formula-level `2→2` synthesis for any prime ordering (including `2` in any position), and lifts batches via `synthesis_of_classification_and_realization`, instantiating `C`'s formula with `C` itself.
 
 ## `{3, 5, 7}` explicit-certificate specialization
 

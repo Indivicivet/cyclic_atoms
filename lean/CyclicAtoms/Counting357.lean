@@ -1,6 +1,5 @@
 import CyclicAtoms.GridAlignment
 import CyclicAtoms.Chemistry357
-import CyclicAtoms.ElementCounting
 
 namespace CyclicAtoms.Geometry
 
@@ -50,9 +49,9 @@ theorem line_reconstruct : ∀ l : Line,
 
 def parityMask (α : Fin 3 → Bool) (β : Fin 5 → Bool) (γ : Fin 7 → Bool)
     (l : Line) : Bool :=
-  if lineElement l = 3 then bitXor (β (lineY l)) (γ (lineZ l))
-  else if lineElement l = 5 then bitXor (α (lineX l)) (γ (lineZ l))
-  else bitXor (α (lineX l)) (β (lineY l))
+  if lineElement l = 3 then β (lineY l) != γ (lineZ l)
+  else if lineElement l = 5 then α (lineX l) != γ (lineZ l)
+  else α (lineX l) != β (lineY l)
 
 def weight {n : Nat} (f : Fin n → Bool) : Nat :=
   (Finset.univ.filter (fun i => f i = true)).card
@@ -62,13 +61,12 @@ def rawParityFormula (a b c : Nat) : Formula :=
    a * (7 - c) + (3 - a) * c,
    a * (5 - b) + (3 - a) * b⟩
 
-/-- Exact counting for every bit assignment, not a sampled set of geometries. -/
 theorem parityMask_counts : ∀ (α : Fin 3 → Bool) (β : Fin 5 → Bool) (γ : Fin 7 → Bool),
     lineCount (parityMask α β γ) = rawParityFormula (weight α) (weight β) (weight γ) := by
   native_decide
 
-theorem weight_le {n : Nat} (f : Fin n → Bool) : weight f ≤ n := by
-  exact (Finset.card_filter_le _ _).trans_eq (Finset.card_fin n)
+theorem weight_le {n : Nat} (f : Fin n → Bool) : weight f ≤ n :=
+  (Finset.card_filter_le _ _).trans_eq (Finset.card_fin n)
 
 theorem rawParityFormula_normalized : ∀ (a : Fin 4) (b : Fin 6) (c : Fin 8),
     ∃ a' : Fin 2, ∃ b' : Fin 6, ∃ c' : Fin 8,
@@ -92,7 +90,6 @@ theorem GridAlignment.parityMask_exists {C : Config} (g : GridAlignment C)
   · simp only [h3, if_false, h5] at hl
     exact (congrArg g.present hl).trans (hC _ _)
 
-/-- The missing classification bridge, with only original geometric hypotheses. -/
 theorem original_molecule_parity_formula {C : Config} (hm : IsMolecule C)
     (hC : Elements357 C) (h3 : C.HasElement 3) (h5 : C.HasElement 5)
     (h7 : C.HasElement 7) :
@@ -162,22 +159,28 @@ theorem GridAlignment.slice_const {C : Config} (g : GridAlignment C)
   | refl => rfl
   | step hab _ ih => exact (hstep _ _ hab).trans ih
 
-theorem GridAlignment.no_element_3_bounds {C : Config} (g : GridAlignment C)
-    (hm : IsMolecule C) (hinj : Function.Injective g.lines) (h0 : C.multiplicity 3 = 0) :
-    C.multiplicity 5 ≤ 7 ∧ C.multiplicity 7 ≤ 5 := by
-  have hno3 : ∀ k : Fin C.length, lineElement (g.lines k) ≠ 3 := by
+private theorem GridAlignment.no_element_bound {C : Config} (g : GridAlignment C)
+    (hm : IsMolecule C) (hinj : Function.Injective g.lines)
+    {α : Type} [DecidableEq α] (coord : Line → α) (missing : Nat) (h0 : C.multiplicity missing = 0)
+    (hstep : ∀ l m x y z, lineElement l ≠ missing → lineElement m ≠ missing →
+      covers l (site x y z) = true → covers m (site x y z) = true → coord l = coord m)
+    {e1 e2 n1 n2 : Nat}
+    (hb1 : ∀ c : α, (Finset.univ.filter (fun l => lineElement l = e1 ∧ coord l = c)).card ≤ n1)
+    (hb2 : ∀ c : α, (Finset.univ.filter (fun l => lineElement l = e2 ∧ coord l = c)).card ≤ n2) :
+    C.multiplicity e1 ≤ n1 ∧ C.multiplicity e2 ≤ n2 := by
+  have hno : ∀ k : Fin C.length, lineElement (g.lines k) ≠ missing := by
     intro k hk
-    have hmem : C.get k ∈ C.filter (fun a => a.p == 3) :=
+    have hmem : C.get k ∈ C.filter (fun a => a.p == missing) :=
       List.mem_filter.mpr ⟨List.get_mem C k, by
         simpa only [List.get_eq_getElem, beq_iff_eq] using (g.element k).symm.trans hk⟩
     have hpos := List.length_pos_of_mem hmem
-    change 0 < C.multiplicity 3 at hpos
+    change 0 < C.multiplicity missing at hpos
     omega
-  obtain ⟨x0, hx0⟩ := g.slice_const lineX hm.connected fun u v huv => by
+  obtain ⟨c0, hc0⟩ := g.slice_const coord hm.connected fun u v huv => by
     obtain ⟨x, y, z, hu, hv⟩ := g.bond_site huv
-    exact (lineX_of_covers _ x y z (hno3 u) hu).trans (lineX_of_covers _ x y z (hno3 v) hv).symm
-  have hbound : ∀ (e : Nat) (n : Nat),
-      (Finset.univ.filter (fun l => lineElement l = e ∧ lineX l = x0)).card ≤ n →
+    exact hstep _ _ x y z (hno u) (hno v) hu hv
+  have hbound : ∀ (e n : Nat),
+      (Finset.univ.filter (fun l => lineElement l = e ∧ coord l = c0)).card ≤ n →
       C.multiplicity e ≤ n := by
     intro e n hn
     rw [g.count hinj e]
@@ -185,59 +188,28 @@ theorem GridAlignment.no_element_3_bounds {C : Config} (g : GridAlignment C)
     intro l hl
     simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hl ⊢
     obtain ⟨i, rfl⟩ := (g.present_iff l).mp hl.2
-    exact ⟨hl.1, hx0 i⟩
-  exact ⟨hbound 5 7 (sliceX_card_5 x0), hbound 7 5 (sliceX_card_7 x0)⟩
+    exact ⟨hl.1, hc0 i⟩
+  exact ⟨hbound e1 n1 (hb1 c0), hbound e2 n2 (hb2 c0)⟩
+
+theorem GridAlignment.no_element_3_bounds {C : Config} (g : GridAlignment C)
+    (hm : IsMolecule C) (hinj : Function.Injective g.lines) (h0 : C.multiplicity 3 = 0) :
+    C.multiplicity 5 ≤ 7 ∧ C.multiplicity 7 ≤ 5 :=
+  g.no_element_bound hm hinj lineX 3 h0
+    (fun _ _ x y z h1 h2 hu hv => (lineX_of_covers _ x y z h1 hu).trans (lineX_of_covers _ x y z h2 hv).symm)
+    sliceX_card_5 sliceX_card_7
 
 theorem GridAlignment.no_element_5_bounds {C : Config} (g : GridAlignment C)
     (hm : IsMolecule C) (hinj : Function.Injective g.lines) (h0 : C.multiplicity 5 = 0) :
-    C.multiplicity 3 ≤ 7 ∧ C.multiplicity 7 ≤ 3 := by
-  have hno5 : ∀ k : Fin C.length, lineElement (g.lines k) ≠ 5 := by
-    intro k hk
-    have hmem : C.get k ∈ C.filter (fun a => a.p == 5) :=
-      List.mem_filter.mpr ⟨List.get_mem C k, by
-        simpa only [List.get_eq_getElem, beq_iff_eq] using (g.element k).symm.trans hk⟩
-    have hpos := List.length_pos_of_mem hmem
-    change 0 < C.multiplicity 5 at hpos
-    omega
-  obtain ⟨y0, hy0⟩ := g.slice_const lineY hm.connected fun u v huv => by
-    obtain ⟨x, y, z, hu, hv⟩ := g.bond_site huv
-    exact (lineY_of_covers _ x y z (hno5 u) hu).trans (lineY_of_covers _ x y z (hno5 v) hv).symm
-  have hbound : ∀ (e : Nat) (n : Nat),
-      (Finset.univ.filter (fun l => lineElement l = e ∧ lineY l = y0)).card ≤ n →
-      C.multiplicity e ≤ n := by
-    intro e n hn
-    rw [g.count hinj e]
-    refine le_trans (Finset.card_le_card ?_) hn
-    intro l hl
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hl ⊢
-    obtain ⟨i, rfl⟩ := (g.present_iff l).mp hl.2
-    exact ⟨hl.1, hy0 i⟩
-  exact ⟨hbound 3 7 (sliceY_card_3 y0), hbound 7 3 (sliceY_card_7 y0)⟩
+    C.multiplicity 3 ≤ 7 ∧ C.multiplicity 7 ≤ 3 :=
+  g.no_element_bound hm hinj lineY 5 h0
+    (fun _ _ x y z h1 h2 hu hv => (lineY_of_covers _ x y z h1 hu).trans (lineY_of_covers _ x y z h2 hv).symm)
+    sliceY_card_3 sliceY_card_7
 
 theorem GridAlignment.no_element_7_bounds {C : Config} (g : GridAlignment C)
     (hm : IsMolecule C) (hinj : Function.Injective g.lines) (h0 : C.multiplicity 7 = 0) :
-    C.multiplicity 3 ≤ 5 ∧ C.multiplicity 5 ≤ 3 := by
-  have hno7 : ∀ k : Fin C.length, lineElement (g.lines k) ≠ 7 := by
-    intro k hk
-    have hmem : C.get k ∈ C.filter (fun a => a.p == 7) :=
-      List.mem_filter.mpr ⟨List.get_mem C k, by
-        simpa only [List.get_eq_getElem, beq_iff_eq] using (g.element k).symm.trans hk⟩
-    have hpos := List.length_pos_of_mem hmem
-    change 0 < C.multiplicity 7 at hpos
-    omega
-  obtain ⟨z0, hz0⟩ := g.slice_const lineZ hm.connected fun u v huv => by
-    obtain ⟨x, y, z, hu, hv⟩ := g.bond_site huv
-    exact (lineZ_of_covers _ x y z (hno7 u) hu).trans (lineZ_of_covers _ x y z (hno7 v) hv).symm
-  have hbound : ∀ (e : Nat) (n : Nat),
-      (Finset.univ.filter (fun l => lineElement l = e ∧ lineZ l = z0)).card ≤ n →
-      C.multiplicity e ≤ n := by
-    intro e n hn
-    rw [g.count hinj e]
-    refine le_trans (Finset.card_le_card ?_) hn
-    intro l hl
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hl ⊢
-    obtain ⟨i, rfl⟩ := (g.present_iff l).mp hl.2
-    exact ⟨hl.1, hz0 i⟩
-  exact ⟨hbound 3 5 (sliceZ_card_3 z0), hbound 5 3 (sliceZ_card_5 z0)⟩
+    C.multiplicity 3 ≤ 5 ∧ C.multiplicity 5 ≤ 3 :=
+  g.no_element_bound hm hinj lineZ 7 h0
+    (fun _ _ x y z h1 h2 hu hv => (lineZ_of_covers _ x y z h1 hu).trans (lineZ_of_covers _ x y z h2 hv).symm)
+    sliceZ_card_3 sliceZ_card_5
 
 end CyclicAtoms.Geometry

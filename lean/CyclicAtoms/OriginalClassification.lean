@@ -1,5 +1,4 @@
 import CyclicAtoms.PrimeGeometry
-import CyclicAtoms.ElementCounting
 import CyclicAtoms.PrimeGridClassification
 
 namespace CyclicAtoms.PrimeGeometry.Parameters
@@ -100,7 +99,7 @@ theorem Alignment.multiplicity {t : Parameters} {C : Config} (g : Alignment t C)
 
 theorem Alignment.counts {t : Parameters} {C : Config} (g : Alignment t C)
     (hinj : Function.Injective g.lines) :
-    counts g.lineSet = ![(C.multiplicity t.p : ℤ), C.multiplicity t.q, C.multiplicity t.r] := by
+    counts g.lineSet = configFormula t.p t.q t.r C := by
   classical
   ext i
   fin_cases i
@@ -109,47 +108,37 @@ theorem Alignment.counts {t : Parameters} {C : Config} (g : Alignment t C)
     apply congrArg (fun n : ℕ => (n : ℤ))
     calc
       _ = (g.lineSet.filter (fun l => element l = t.p)).card := by
-        congr 1
-        ext l
-        cases l <;> simp [element, t.pq.symm, t.pr.symm]
+        congr 1; ext l; cases l <;> simp [element, t.pq.symm, t.pr.symm]
       _ = C.multiplicity t.p := (g.multiplicity hinj t.p).symm
   · change PrimeGrid.counts g.lineSet 1 = (C.multiplicity t.q : ℤ)
     rw [PrimeGrid.counts_q]
     apply congrArg (fun n : ℕ => (n : ℤ))
     calc
       _ = (g.lineSet.filter (fun l => element l = t.q)).card := by
-        congr 1
-        ext l
-        cases l <;> simp [element, t.pq, t.qr.symm]
+        congr 1; ext l; cases l <;> simp [element, t.pq, t.qr.symm]
       _ = C.multiplicity t.q := (g.multiplicity hinj t.q).symm
   · change PrimeGrid.counts g.lineSet 2 = (C.multiplicity t.r : ℤ)
     rw [PrimeGrid.counts_r]
     apply congrArg (fun n : ℕ => (n : ℤ))
     calc
       _ = (g.lineSet.filter (fun l => element l = t.r)).card := by
-        congr 1
-        ext l
-        cases l <;> simp [element, t.pr, t.qr]
+        congr 1; ext l; cases l <;> simp [element, t.pr, t.qr]
       _ = C.multiplicity t.r := (g.multiplicity hinj t.r).symm
 
-/-- The noninjective case is an actual isolated two-atom dimer, not a
-repeated-line configuration being silently treated as a finite set. -/
+/-- Non-injective line alignments only arise from two-atom dimers. -/
 theorem Alignment.dimer_of_not_injective {t : Parameters} {C : Config} (g : Alignment t C)
-    (hm : IsMolecule C) (hC : t.Elements C) (hinj : ¬ Function.Injective g.lines) :
-    ![(C.multiplicity t.p : ℤ), C.multiplicity t.q, C.multiplicity t.r] ∈
+    (hm : IsMolecule C) (hC : Elements t.p t.q t.r C) (hinj : ¬ Function.Injective g.lines) :
+    configFormula t.p t.q t.r C ∈
       [UniversalSynthesis.dimerP, UniversalSynthesis.dimerQ, UniversalSynthesis.dimerR] := by
   classical
   obtain ⟨i, j, hij, hne⟩ : ∃ i j : Fin C.length, g.lines i = g.lines j ∧ i ≠ j := by
     by_contra hall
     exact hinj fun i j hij => by_contra fun hne => hall ⟨i, j, hij, hne⟩
-  have hs : Atom.SamePoints (C.get i) (C.get j) := by
-    intro x
-    rw [g.points, g.points, hij]
+  have hs : Atom.SamePoints (C.get i) (C.get j) := fun x => by rw [g.points, g.points, hij]
   have htwo := identical_atoms_molecule_only_two hm hne hs
   have hcard : (Finset.univ : Finset (Fin C.length)).card = 2 := by
     have hu : (Finset.univ : Finset (Fin C.length)) = {i, j} := by
-      ext k
-      simp [htwo k]
+      ext k; simp [htwo k]
     rw [hu, Finset.card_pair hne]
   have hall : ∀ k : Fin C.length, (C.get k).p = (C.get i).p := by
     intro k
@@ -170,31 +159,18 @@ theorem Alignment.dimer_of_not_injective {t : Parameters} {C : Config} (g : Alig
         ext k
         simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.not_mem_empty,
           iff_false, beq_iff_eq, ← List.get_eq_getElem]
-        rw [hall k]
-        exact he
+        rw [hall k]; exact he
       rw [if_neg he, hfilt, Finset.card_empty]
-  rcases hC i with hp | hq | hr
-  · have hf : ![(C.multiplicity t.p : ℤ), C.multiplicity t.q, C.multiplicity t.r] =
-        UniversalSynthesis.dimerP := by
-      rw [hmult t.p, hmult t.q, hmult t.r, hp]
-      simp [t.pq, t.pr, UniversalSynthesis.dimerP]
-    simp [hf]
-  · have hf : ![(C.multiplicity t.p : ℤ), C.multiplicity t.q, C.multiplicity t.r] =
-        UniversalSynthesis.dimerQ := by
-      rw [hmult t.p, hmult t.q, hmult t.r, hq]
-      simp [t.pq.symm, t.qr, UniversalSynthesis.dimerQ]
-    simp [hf]
-  · have hf : ![(C.multiplicity t.p : ℤ), C.multiplicity t.q, C.multiplicity t.r] =
-        UniversalSynthesis.dimerR := by
-      rw [hmult t.p, hmult t.q, hmult t.r, hr]
-      simp [t.pr.symm, t.qr.symm, UniversalSynthesis.dimerR]
-    simp [hf]
+  rcases hC _ (List.get_mem C i) with hp | hq | hr
+  · simp [configFormula, hmult, ← List.get_eq_getElem, hp, t.pq, t.pr, UniversalSynthesis.dimerP]
+  · simp [configFormula, hmult, ← List.get_eq_getElem, hq, t.pq.symm, t.qr,
+      UniversalSynthesis.dimerQ]
+  · simp [configFormula, hmult, ← List.get_eq_getElem, hr, t.pr.symm, t.qr.symm,
+      UniversalSynthesis.dimerR]
 
-/-- Classification starts from the original geometric molecule predicate. -/
 theorem original_molecule_valid (t : Parameters) (C : Config)
-    (hm : IsMolecule C) (hC : t.Elements C) :
-    UniversalSynthesis.Valid t.p t.q t.r
-      ![(C.multiplicity t.p : ℤ), C.multiplicity t.q, C.multiplicity t.r] := by
+    (hm : IsMolecule C) (hC : Elements t.p t.q t.r C) :
+    UniversalSynthesis.Valid t.p t.q t.r (configFormula t.p t.q t.r C) := by
   classical
   obtain ⟨g⟩ := t.molecule_alignment hC hm
   by_cases hinj : Function.Injective g.lines

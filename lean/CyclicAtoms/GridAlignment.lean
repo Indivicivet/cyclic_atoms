@@ -78,8 +78,8 @@ theorem GridAlignment.present_partner {C : Config} (g : GridAlignment C)
 theorem GridAlignment.parity {C : Config} (g : GridAlignment C)
     (hm : IsMolecule C) (hinj : Function.Injective g.lines)
     (x : Fin 3) (y : Fin 5) (z : Fin 7) :
-    bitXor (bitXor (g.present (aLine y z)) (g.present (bLine x z)))
-      (g.present (cLine x y)) = false := by
+    ((g.present (aLine y z) != g.present (bLine x z)) !=
+      g.present (cLine x y)) = false := by
   have hd := site_lines_distinct x y z
   have ha : covers (aLine y z) (site x y z) = true :=
     (site_lines x y z _).mpr (Or.inl rfl)
@@ -119,6 +119,6 @@ theorem GridAlignment.parity {C : Config} (g : GridAlignment C)
   cases h1 : g.present (aLine y z) <;>
     cases h2 : g.present (bLine x z) <;>
     cases h3 : g.present (cLine x y) <;>
-    simp_all [bitXor]
+    simp_all
 
 end CyclicAtoms.Geometry

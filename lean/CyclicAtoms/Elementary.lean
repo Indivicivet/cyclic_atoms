@@ -108,4 +108,54 @@ theorem identical_atoms_molecule_only_two {C : Config} (hmol : IsMolecule C)
   have hreach : BondReachable C i k := hmol.connected.2 i k
   exact identical_atoms_walk_confined hmol hij hsame hreach (Or.inl rfl)
 
+/-! ## Result 3: Walk transitivity/symmetry and Boolean parity factorization -/
+
+theorem BondReachable.trans {C : Config} {i j k : Fin C.length}
+    (hij : BondReachable C i j) (hjk : BondReachable C j k) : BondReachable C i k := by
+  induction hij with
+  | refl => exact hjk
+  | step h _ ih => exact .step h (ih hjk)
+
+theorem BondReachable.symm {C : Config} {i j : Fin C.length}
+    (hij : BondReachable C i j) : BondReachable C j i := by
+  induction hij with
+  | refl => exact .refl _
+  | step h _ ih => exact ih.trans (.step (bondAdj_symm C h) (.refl _))
+
+private theorem parity_first : ∀ a b c : Bool,
+    ((a != b) != c) = false → a = (c != b) := by
+  intro a b c
+  cases a <;> cases b <;> cases c <;> decide
+
+private theorem parity_second : ∀ a b c d e : Bool,
+    ((a != b) != c) = false → ((a != d) != e) = false →
+    c = ((b != d) != e) := by
+  intro a b c d e
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> decide
+
+private theorem parity_third : ∀ a b c d e f : Bool,
+    ((a != b) != c) = false → ((a != d) != e) = false →
+    c = (f != e) → b = (f != d) := by
+  intro a b c d e f
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> cases f <;> decide
+
+/-- Every paired Boolean line system has the three-list parity form. -/
+theorem parity_factorization {X Y Z : Type} (x0 : X) (y0 : Y) (z0 : Z)
+    (A : Y → Z → Bool) (B : X → Z → Bool) (C : X → Y → Bool)
+    (h : ∀ x y z, ((A y z != B x z) != C x y) = false) :
+    ∃ (α : X → Bool) (β : Y → Bool) (γ : Z → Bool),
+      (∀ y z, A y z = (β y != γ z)) ∧
+      (∀ x z, B x z = (α x != γ z)) ∧
+      (∀ x y, C x y = (α x != β y)) := by
+  refine ⟨(fun x => B x z0 != B x0 z0), C x0, B x0, ?_⟩
+  constructor
+  · intro y z
+    exact parity_first _ _ _ (h x0 y z)
+  constructor
+  · intro x z
+    have hc := parity_second _ _ _ _ _ (h x y0 z0) (h x0 y0 z0)
+    exact parity_third _ _ _ _ _ _ (h x y0 z) (h x0 y0 z) hc
+  · intro x y
+    exact parity_second _ _ _ _ _ (h x y z0) (h x0 y z0)
+
 end CyclicAtoms

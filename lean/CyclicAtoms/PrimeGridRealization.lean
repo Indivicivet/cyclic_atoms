@@ -1,11 +1,6 @@
-import CyclicAtoms.PrimeGridCounting
+import CyclicAtoms.PrimeGrid
 
 namespace CyclicAtoms.PrimeGrid
-
-theorem adj_symm {p q r : ℕ} {S : Finset (Line p q r)} {l m : Line p q r}
-    (h : Adj S l m) : Adj S m l := by
-  obtain ⟨hl, hm, s, hs, ht⟩ := h
-  exact ⟨hm, hl, s, ht, hs⟩
 
 private theorem pq_adj {p q r : ℕ} {S : Finset (Line p q r)}
     {x : Fin p} {y : Fin q} {z : Fin r}
@@ -36,9 +31,8 @@ theorem mask_paired {p q r : ℕ} (α : Fin p → Bool) (β : Fin q → Bool)
   cases hx : α x <;> cases hy : β y <;> cases hz : γ z <;>
     simp [mask, hx, hy, hz]
 
-/-- A three-class path joins all lines of its classes. The other classes
-attach to it; actual coordinate indices, not only the six class names,
-are accounted for in these paths. -/
+/-- Connect every line in `mask α β γ` to a backbone `rLine` when `γ` is mixed
+and `(x0, y1)` is an active `(false, true)` pair. -/
 private theorem connected_of_backbone {p q r : ℕ}
     (α : Fin p → Bool) (β : Fin q → Bool) (γ : Fin r → Bool)
     (x0 : Fin p) (y1 : Fin q) (z0 z1 : Fin r)
@@ -99,45 +93,13 @@ private theorem connected_of_backbone {p q r : ℕ}
   intro l hl m hm
   exact (hall l hl).trans (Relation.ReflTransGen.symmetric (fun _ _ => adj_symm) (hall m hm))
 
-private def cycleLine {p q r : ℕ} : Line p q r → Line q r p
-  | .pLine y z => .rLine y z
-  | .qLine x z => .pLine z x
-  | .rLine x y => .qLine y x
-
-private def uncycleLine {p q r : ℕ} : Line q r p → Line p q r
-  | .pLine z x => .qLine x z
-  | .qLine y x => .rLine x y
-  | .rLine y z => .pLine y z
-
-private theorem connected_cycle {p q r : ℕ}
-    (α : Fin p → Bool) (β : Fin q → Bool) (γ : Fin r → Bool)
-    (h : Connected (mask β γ α)) : Connected (mask α β γ) := by
+private theorem rotateSet_mask {p q r : ℕ}
+    (α : Fin p → Bool) (β : Fin q → Bool) (γ : Fin r → Bool) :
+    rotateSet (mask α β γ) = mask β γ α := by
   classical
-  have hmem : ∀ l : Line q r p,
-      l ∈ mask β γ α ↔ uncycleLine l ∈ mask α β γ := by
-    intro l; cases l <;> simp [mask, uncycleLine, ne_comm]
-  have hback : ∀ l : Line p q r, uncycleLine (cycleLine l) = l := by
-    intro l; cases l <;> rfl
-  have hadj : ∀ {l m : Line q r p}, Adj (mask β γ α) l m →
-      Adj (mask α β γ) (uncycleLine l) (uncycleLine m) := by
-    intro l m ⟨hl, hm, ⟨y, z, x⟩, hls, hms⟩
-    refine ⟨(hmem l).mp hl, (hmem m).mp hm, ⟨x, y, z⟩, ?_, ?_⟩
-    · cases l <;> simpa [uncycleLine, covers, and_comm] using hls
-    · cases m <;> simpa [uncycleLine, covers, and_comm] using hms
-  have hpath : ∀ {l m : Line q r p}, Relation.ReflTransGen (Adj (mask β γ α)) l m →
-      Relation.ReflTransGen (Adj (mask α β γ)) (uncycleLine l) (uncycleLine m) := by
-    intro l m hp
-    induction hp with
-    | refl => exact .refl
-    | tail _ he ih => exact ih.tail (hadj he)
-  obtain ⟨l, hl⟩ := h.1
-  refine ⟨⟨uncycleLine l, (hmem l).mp hl⟩, ?_⟩
-  intro a ha b hb
-  have ha' : cycleLine a ∈ mask β γ α :=
-    (hmem _).mpr (by simpa only [hback] using ha)
-  have hb' : cycleLine b ∈ mask β γ α :=
-    (hmem _).mpr (by simpa only [hback] using hb)
-  simpa only [hback] using hpath (h.2 _ ha' _ hb')
+  ext l
+  simp only [rotateSet, Finset.mem_map_equiv]
+  cases l <;> simp [rotateLine, mask, ne_comm]
 
 private def Mixed {n : ℕ} (f : Fin n → Bool) : Prop :=
   ∃ i j, f i = false ∧ f j = true
@@ -165,13 +127,10 @@ private theorem connected_mixed_third {p q r : ℕ}
       (by simp [hx]) (by simp [hy]) (by simp [hz1]) (by simp [hz0])
     have heq : mask (fun x => !(α x)) (fun y => !(β y)) (fun z => !(γ z)) =
         mask α β γ := by
-      ext l
-      cases l <;> simp [mask]
+      ext l; cases l <;> simp [mask]
     simpa only [heq] using hc
 
-/-- Presence of all three elements excludes the disconnected, repeated
-binary slices. This is a geometric connectivity result, not a positivity
-assumption about an unproved formula catalog. -/
+/-- Any mask with all three elements present is connected. -/
 theorem mask_connected {p q r : ℕ}
     (α : Fin p → Bool) (β : Fin q → Bool) (γ : Fin r → Bool)
     (hP : ∃ y z, β y ≠ γ z) (hQ : ∃ x z, α x ≠ γ z)
@@ -180,13 +139,11 @@ theorem mask_connected {p q r : ℕ}
   by_cases hγ : Mixed γ
   · exact connected_mixed_third α β γ hR hγ
   by_cases hβ : Mixed β
-  · apply connected_cycle α β γ
-    apply connected_cycle β γ α
-    exact connected_mixed_third γ α β (by
+  · have hc := connected_mixed_third γ α β (by
       obtain ⟨x, z, h⟩ := hQ
       exact ⟨z, x, Ne.symm h⟩) hβ
-  have hα : Mixed α := by
-    by_contra hn
+    simpa only [rotateSet_mask] using rotate_connected hc
+  have hα : Mixed α := Classical.byContradiction fun hn => by
     obtain ⟨yP, zP, hP⟩ := hP
     obtain ⟨xQ, zQ, hQ⟩ := hQ
     obtain ⟨xR, yR, hR⟩ := hR
@@ -194,7 +151,8 @@ theorem mask_connected {p q r : ℕ}
     have hy := not_mixed_eq hβ yR yP
     have hz := not_mixed_eq hγ zQ zP
     cases hax : α xQ <;> cases hby : β yP <;> cases hcz : γ zP <;> simp_all
-  exact connected_cycle α β γ (connected_mixed_third β γ α hP hα)
+  have hc := connected_mixed_third β γ α hP hα
+  simpa only [rotateSet_mask] using rotate_connected (rotate_connected hc)
 
 theorem exists_bits_weight {n a : ℕ} (ha : a ≤ n) :
     ∃ f : Fin n → Bool, weight f = a := by
@@ -212,10 +170,11 @@ private theorem singleton_weight {n : ℕ} (i : Fin n) :
 private theorem false_weight (n : ℕ) : weight (fun _ : Fin n => false) = 0 := by
   simp [weight]
 
-private theorem binary_connected {p q r : ℕ} (hq : 0 < q) (hr : 0 < r)
-    (x0 : Fin p) : Connected (mask (fun x => decide (x = x0))
-      (fun _ : Fin q => false) (fun _ : Fin r => false)) := by
+private theorem binary_qr_grid {p q r : ℕ} (hp : 0 < p) (hq : 0 < q) (hr : 0 < r) :
+    ∃ S : Finset (Line p q r), Paired S ∧ Connected S ∧
+      counts S = UniversalSynthesis.binaryQR q r := by
   classical
+  let x0 : Fin p := ⟨0, hp⟩
   let α := fun x : Fin p => decide (x = x0)
   let S := mask α (fun _ : Fin q => false) (fun _ : Fin r => false)
   let y0 : Fin q := ⟨0, hq⟩
@@ -235,44 +194,27 @@ private theorem binary_connected {p q r : ℕ} (hq : 0 < q) (hr : 0 < r)
       have hx : x = x0 := by simpa [S, mask, α] using hl
       subst x
       exact Relation.ReflTransGen.single (adj_symm (qr_adj hq0 hl))
-  refine ⟨⟨_, hq0⟩, ?_⟩
-  intro l hl m hm
-  exact (hall l hl).trans (Relation.ReflTransGen.symmetric (fun _ _ => adj_symm) (hall m hm))
-
-private theorem binary_pq_grid {p q r : ℕ} (hp : 0 < p) (hq : 0 < q) (hr : 0 < r) :
-    ∃ S : Finset (Line p q r), Paired S ∧ Connected S ∧
-      counts S = UniversalSynthesis.binaryPQ p q := by
-  let z0 : Fin r := ⟨0, hr⟩
-  let γ := fun z => decide (z = z0)
-  refine ⟨mask (fun _ : Fin p => false) (fun _ : Fin q => false) γ,
-    mask_paired _ _ _, ?_, ?_⟩
-  · apply connected_cycle
-    apply connected_cycle
-    exact binary_connected hp hq z0
-  · rw [mask_counts, false_weight, false_weight, singleton_weight]
-    ext i; fin_cases i <;> simp [UniversalSynthesis.parity, UniversalSynthesis.binaryPQ]
+  refine ⟨S, mask_paired _ _ _, ⟨⟨_, hq0⟩, fun l hl m hm =>
+    (hall l hl).trans (Relation.ReflTransGen.symmetric (fun _ _ => adj_symm) (hall m hm))⟩, ?_⟩
+  rw [mask_counts, singleton_weight, false_weight, false_weight]
+  ext i; fin_cases i <;> simp [UniversalSynthesis.parity, UniversalSynthesis.binaryQR]
 
 private theorem binary_pr_grid {p q r : ℕ} (hp : 0 < p) (hq : 0 < q) (hr : 0 < r) :
     ∃ S : Finset (Line p q r), Paired S ∧ Connected S ∧
       counts S = UniversalSynthesis.binaryPR p r := by
-  let y0 : Fin q := ⟨0, hq⟩
-  let β := fun y => decide (y = y0)
-  refine ⟨mask (fun _ : Fin p => false) β (fun _ : Fin r => false),
-    mask_paired _ _ _, ?_, ?_⟩
-  · apply connected_cycle
-    exact binary_connected hr hp y0
-  · rw [mask_counts, false_weight, singleton_weight, false_weight]
-    ext i; fin_cases i <;> simp [UniversalSynthesis.parity, UniversalSynthesis.binaryPR]
+  obtain ⟨S, hpS, hcS, hcnt⟩ := binary_qr_grid hq hr hp
+  refine ⟨rotateSet (rotateSet S), rotate_paired (rotate_paired hpS),
+    rotate_connected (rotate_connected hcS), ?_⟩
+  rw [rotate_counts, rotate_counts, hcnt]
+  ext i; fin_cases i <;> simp [UniversalSynthesis.binaryQR, UniversalSynthesis.binaryPR]
 
-private theorem binary_qr_grid {p q r : ℕ} (hp : 0 < p) (hq : 0 < q) (hr : 0 < r) :
+private theorem binary_pq_grid {p q r : ℕ} (hp : 0 < p) (hq : 0 < q) (hr : 0 < r) :
     ∃ S : Finset (Line p q r), Paired S ∧ Connected S ∧
-      counts S = UniversalSynthesis.binaryQR q r := by
-  let x0 : Fin p := ⟨0, hp⟩
-  let α := fun x => decide (x = x0)
-  refine ⟨mask α (fun _ : Fin q => false) (fun _ : Fin r => false),
-    mask_paired _ _ _, binary_connected hq hr x0, ?_⟩
-  rw [mask_counts, singleton_weight, false_weight, false_weight]
-  ext i; fin_cases i <;> simp [UniversalSynthesis.parity, UniversalSynthesis.binaryQR]
+      counts S = UniversalSynthesis.binaryPQ p q := by
+  obtain ⟨S, hpS, hcS, hcnt⟩ := binary_qr_grid hr hp hq
+  refine ⟨rotateSet S, rotate_paired hpS, rotate_connected hcS, ?_⟩
+  rw [rotate_counts, hcnt]
+  ext i; fin_cases i <;> simp [UniversalSynthesis.binaryQR, UniversalSynthesis.binaryPQ]
 
 theorem positive_parity_grid {p q r : ℕ} {a b c : ℤ}
     (ha : 0 ≤ a) (hap : a ≤ p) (hb : 0 ≤ b) (hbq : b ≤ q)
@@ -296,9 +238,7 @@ theorem positive_parity_grid {p q r : ℕ} {a b c : ℤ}
   · obtain ⟨x, y, h⟩ := (count_r_pos _).mp (by rw [hcounts]; exact hpos 2)
     exact ⟨x, y, by simpa [mask] using h⟩
 
-/-- Every non-dimer entry of the formula catalog has an explicitly
-paired, connected finite coordinate-line realization. Dimers require
-repeated lines and are realized directly as two identical original atoms. -/
+/-- Every non-dimer formula in `Valid p q r` has a paired, connected coordinate-line realization. -/
 theorem valid_grid_witness {p q r : ℕ} (hp : 2 ≤ p) (hq : 2 ≤ q) (hr : 2 ≤ r)
     {f : UniversalSynthesis.Formula} (hf : UniversalSynthesis.Valid p q r f) :
     f ∈ [UniversalSynthesis.dimerP, UniversalSynthesis.dimerQ, UniversalSynthesis.dimerR] ∨

@@ -45,7 +45,7 @@ Browse molecules with formula labels, composition thumbnails and multiple views:
 
 ## [lean/](lean/)
 
-formalized proofs in lean (TODO expand)
+Lean 4 proofs of elementary properties, three- and four-prime maximum bounds, and universal synthesis (see [lean/README.md](lean/README.md)).
 
 ## [verification/](verification/)
 

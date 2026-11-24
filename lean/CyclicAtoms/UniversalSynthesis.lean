@@ -2,7 +2,7 @@ import Mathlib.Tactic
 
 namespace CyclicAtoms.UniversalSynthesis
 
-/-- Element counts in the order p, q, r. Integers avoid truncated subtraction
+/-- Element counts in the order `(p, q, r)`. Integers avoid truncated subtraction
 in the parity identities; `Valid` restricts these to molecular formulas. -/
 abbrev Formula := Fin 3 → ℤ
 
@@ -18,15 +18,13 @@ def dimerP : Formula := ![2, 0, 0]
 def dimerQ : Formula := ![0, 2, 0]
 def dimerR : Formula := ![0, 0, 2]
 
-/-- The three dimers, the three connected binaries, and all positive
-three-element parity profiles. This is a formula-level catalog. -/
+/-- The three dimers, three binaries, and all positive three-element parity profiles. -/
 def Valid (p q r : ℤ) (f : Formula) : Prop :=
   f ∈ [dimerP, dimerQ, dimerR, binaryPQ p q, binaryPR p r, binaryQR q r] ∨
     ∃ a b c : ℤ, 0 ≤ a ∧ a ≤ p ∧ 0 ≤ b ∧ b ≤ q ∧ 0 ≤ c ∧ c ≤ r ∧
       (∀ i, 0 < parity p q r a b c i) ∧ f = parity p q r a b c
 
-/-- A finite production tree. Both outputs must be valid molecules; the
-unused output is retained when this tree is realized as a stock execution. -/
+/-- A finite `2→2` production tree; unused outputs are retained when lifted to stocks. -/
 inductive Reachable (legal : Formula → Prop) (feeds : List Formula) : Formula → Prop
   | feed {f} : f ∈ feeds → Reachable legal feeds f
   | react {x y z w} : Reachable legal feeds x → Reachable legal feeds y →
@@ -114,7 +112,7 @@ private theorem valid_strip_c {p q r c : ℤ} (hp : 2 ≤ p) (hq : 2 ≤ q)
   · subst c; left; simp [parity, binaryPR, dimerP, dimerQ, dimerR, binaryPQ, binaryQR]
   · refine Or.inr ⟨0, 1, c, by omega, by omega, by omega, by omega, hc, hcr, ?_, rfl⟩
     intro i; fin_cases i <;> simp [parity]
-    · simpa using (cross_pos (m := q) (n := r) (x := 1) (y := c) (by omega) (by omega) (by omega) hc hcr)
+    · simpa using cross_pos (m := q) (n := r) (x := 1) (y := c) (by omega) (by omega) (by omega) hc hcr
     · exact mul_pos (by omega) (by omega)
     · omega
 
@@ -125,12 +123,11 @@ private theorem valid_strip_b {p q r b : ℤ} (hp : 2 ≤ p) (hq : 2 ≤ q)
   · subst b; left; simp [parity, binaryPQ, dimerP, dimerQ, dimerR, binaryPR, binaryQR]
   · refine Or.inr ⟨0, b, 1, by omega, by omega, hb, hbq, by omega, by omega, ?_, rfl⟩
     intro i; fin_cases i <;> simp [parity]
-    · simpa [add_comm, mul_comm] using (cross_pos (m := r) (n := q) (x := 1) (y := b) (by omega) (by omega) (by omega) hb hbq)
+    · simpa [add_comm, mul_comm] using cross_pos (m := r) (n := q) (x := 1) (y := b) (by omega) (by omega) (by omega) hb hbq
     · omega
     · exact mul_pos (by omega) (by omega)
 
-/-- Seeds and midpoint reactions reach every profile with two interior
-weights. Only dimensions at least two are needed for this part. -/
+/-- Seeds and midpoint reactions reach every profile with two interior weights. -/
 theorem interior_reachable (p q r : ℤ) (hp : 2 ≤ p) (hq : 2 ≤ q) (hr : 2 ≤ r) :
     ∀ a b c, 0 < a → a < p → 0 < b → b < q → 0 ≤ c → c ≤ r →
       Reachable (Valid p q r) [binaryPQ p q, binaryPR p r] (parity p q r a b c) := by
@@ -139,16 +136,13 @@ theorem interior_reachable (p q r : ℤ) (hp : 2 ≤ p) (hq : 2 ≤ q) (hr : 2 �
   have hPR : P (binaryPR p r) := .feed (by simp)
   have hDp : Valid p q r dimerP := Or.inl (by simp)
   have hseed0 : P (parity p q r 0 1 1) := by
-    apply Reachable.react hPQ hPR (valid_strip_c (by omega) (by omega) hr (by omega)
-      (by omega)) hDp
+    apply Reachable.react hPQ hPR (valid_strip_c hp hq hr (by omega) (by omega)) hDp
     ext i; fin_cases i <;> simp [parity, binaryPQ, binaryPR, dimerP]
     all_goals ring
   have hstripC : ∀ c, 0 ≤ c → c ≤ r → P (parity p q r 0 1 c) :=
-    walk _ r hr (fun c hc hcr => valid_strip_c (by omega) (by omega) hr hc hcr)
-      (midpoint_c p q r 0 1) hseed0
+    walk _ r hr (fun c hc hcr => valid_strip_c hp hq hr hc hcr) (midpoint_c p q r 0 1) hseed0
   have hstripB : ∀ b, 0 ≤ b → b ≤ q → P (parity p q r 0 b 1) :=
-    walk _ q (by omega) (fun b hb hbq => valid_strip_b (by omega) (by omega) hr hb hbq)
-      (fun b => midpoint_b p q r 0 b 1) hseed0
+    walk _ q hq (fun b hb hbq => valid_strip_b hp hq hr hb hbq) (fun b => midpoint_b p q r 0 b 1) hseed0
   have hv (a b c : ℤ) (ha : 0 ≤ a) (hap : a ≤ p) (hb : 0 ≤ b) (hbq : b ≤ q)
       (hc : 0 ≤ c) (hcr : c ≤ r)
       (hi : (0 < a ∧ a < p) ∧ (0 < b ∧ b < q) ∨
@@ -164,30 +158,27 @@ theorem interior_reachable (p q r : ℤ) (hp : 2 ≤ p) (hq : 2 ≤ q) (hr : 2 �
         (Or.inl ⟨⟨by omega, by omega⟩, ⟨by omega, by omega⟩⟩))
     ext i; fin_cases i <;> simp [parity] <;> ring
   have hseed : P (parity p q r 1 1 1) := by
-    have h := walk (fun b => parity p q r 1 (q - b) 1) q (by omega)
+    have h := walk (fun b => parity p q r 1 (q - b) 1) q hq
       (fun b hb hbq => hv 1 (q - b) 1 (by omega) (by omega) (by omega) (by omega)
         (by omega) (by omega) (Or.inr (Or.inl ⟨⟨by omega, by omega⟩, ⟨by omega, by omega⟩⟩)))
       (fun b => by ext i; fin_cases i <;> simp [parity] <;> ring) hseed1
     simpa using h (q - 1) (by omega) (by omega)
   have hA : ∀ a, 0 ≤ a → a ≤ p → P (parity p q r a 1 1) :=
-    walk _ p (by omega)
+    walk _ p hp
       (fun a ha hap => hv a 1 1 ha hap (by omega) (by omega) (by omega) (by omega)
         (Or.inr (Or.inr ⟨⟨by omega, by omega⟩, ⟨by omega, by omega⟩⟩)))
       (fun a => midpoint_a p q r a 1 1) hseed
   have hAB : ∀ a b, 0 < a → a < p → 0 ≤ b → b ≤ q → P (parity p q r a b 1) := by
     intro a b ha hap hb hbq
-    exact walk _ q (by omega)
+    exact walk _ q hq
       (fun b hb hbq => hv a b 1 (by omega) (by omega) hb hbq (by omega) (by omega)
         (Or.inr (Or.inl ⟨⟨ha, hap⟩, ⟨by omega, by omega⟩⟩)))
       (fun b => midpoint_b p q r a b 1) (hA a (by omega) (by omega)) b hb hbq
-  have hABC : ∀ a b c, 0 < a → a < p → 0 < b → b < q → 0 ≤ c → c ≤ r →
-      P (parity p q r a b c) := by
-    intro a b c ha hap hb hbq hc hcr
-    exact walk _ r hr
-      (fun c hc hcr => hv a b c (by omega) (by omega) (by omega) (by omega) hc hcr
-        (Or.inl ⟨⟨ha, hap⟩, ⟨hb, hbq⟩⟩))
-      (midpoint_c p q r a b) (hAB a b ha hap (by omega) (by omega)) c hc hcr
-  exact hABC
+  intro a b c ha hap hb hbq hc hcr
+  exact walk _ r hr
+    (fun c hc hcr => hv a b c (by omega) (by omega) (by omega) (by omega) hc hcr
+      (Or.inl ⟨⟨ha, hap⟩, ⟨hb, hbq⟩⟩))
+    (midpoint_c p q r a b) (hAB a b ha hap (by omega) (by omega)) c hc hcr
 
 theorem missing_binary (p q r : ℤ) (hp : 2 ≤ p) (hq : 3 ≤ q) (hr : 2 ≤ r) :
     Reachable (Valid p q r) [binaryPQ p q, binaryPR p r] (binaryQR q r) := by
@@ -200,8 +191,7 @@ theorem missing_binary (p q r : ℤ) (hp : 2 ≤ p) (hq : 3 ≤ q) (hr : 2 ≤ r
       (Or.inl ⟨⟨by omega, by omega⟩, ⟨by omega, by omega⟩⟩))
   ext i; fin_cases i <;> simp [parity, binaryQR] <;> ring
 
-/-- A parametric construction from the two feeds sharing p. -/
-theorem every_valid_formula (p q r : ℤ) (hp : 3 ≤ p) (hq : 3 ≤ q) (hr : 2 ≤ r)
+private theorem every_valid_formula (p q r : ℤ) (hp : 3 ≤ p) (hq : 3 ≤ q) (hr : 2 ≤ r)
     (f : Formula) (hf : Valid p q r f) :
     Reachable (Valid p q r) [binaryPQ p q, binaryPR p r] f := by
   classical
@@ -234,8 +224,6 @@ theorem every_valid_formula (p q r : ℤ) (hp : 3 ≤ p) (hq : 3 ≤ q) (hr : 2 
         (Or.inr (Or.inr ⟨⟨hb, hbq⟩, ⟨hc, hcr⟩⟩)))
       (fun a => midpoint_a p q r a b c)
       (hABC 1 b c (by omega) (by omega) hb hbq (by omega) (by omega)) a ha hap
-  -- The remaining profiles lie on edges. Splitting at the adjacent interior
-  -- weight reaches an endpoint without ever using a disconnected profile.
   have hpositive : ∀ a b c, 0 ≤ a → a ≤ p → 0 ≤ b → b ≤ q → 0 ≤ c → c ≤ r →
       (∀ i, 0 < parity p q r a b c i) → P (parity p q r a b c) := by
     intro a b c ha hap hb hbq hc hcr hpos
@@ -253,33 +241,39 @@ theorem every_valid_formula (p q r : ℤ) (hp : 3 ≤ p) (hq : 3 ≤ q) (hr : 2 
           rcases (show c = 0 ∨ c = r by omega) with hcz | hcz <;> simp only [hcz] at * <;> simp_all
       rcases hcases with ⟨hb0, hcR⟩ | ⟨hbQ, hc0⟩
       · subst b; subst c
-        apply Reachable.react (hABC a 1 r hai.1 hai.2 (by omega) (by omega) (by omega) (by omega))
+        exact Reachable.react
+          (hABC a 1 r hai.1 hai.2 (by omega) (by omega) (by omega) (by omega))
           (hABC a 1 r hai.1 hai.2 (by omega) (by omega) (by omega) (by omega)) hlegal
           (hv a 2 r ha hap (by omega) (by omega) (by omega) (by omega)
             (Or.inl ⟨hai, ⟨by omega, by omega⟩⟩))
-        simpa using midpoint_b p q r a 1 r
+          (by simpa using midpoint_b p q r a 1 r)
       · subst b; subst c
-        apply Reachable.react (hABC a (q - 1) 0 hai.1 hai.2 (by omega) (by omega) (by omega) (by omega))
+        have h := midpoint_b p q r a (q - 1) 0
+        exact Reachable.react
+          (hABC a (q - 1) 0 hai.1 hai.2 (by omega) (by omega) (by omega) (by omega))
           (hABC a (q - 1) 0 hai.1 hai.2 (by omega) (by omega) (by omega) (by omega)) hlegal
           (hv a (q - 2) 0 ha hap (by omega) (by omega) (by omega) (by omega)
             (Or.inl ⟨hai, ⟨by omega, by omega⟩⟩))
-        have h := midpoint_b p q r a (q - 1) 0
-        simpa only [show q - 1 - 1 = q - 2 by omega, show q - 1 + 1 = q by omega] using h.trans (add_comm _ _)
-    · by_cases hbi : 0 < b ∧ b < q
+          (by simpa only [show q - 1 - 1 = q - 2 by omega,
+            show q - 1 + 1 = q by omega] using h.trans (add_comm _ _))
+    · have hEdgeA : ∀ (hi2 : Valid p q r (parity p q r 2 b c))
+          (hip : Valid p q r (parity p q r (p - 2) b c)),
+          P (parity p q r 1 b c) → P (parity p q r (p - 1) b c) → P (parity p q r a b c) := by
+        intro hi2 hip h1 hp1
+        rcases (show a = 0 ∨ a = p by omega) with haz | haz <;> subst a
+        · exact Reachable.react h1 h1 hlegal hi2 (by simpa using midpoint_a p q r 1 b c)
+        · have h := midpoint_a p q r (p - 1) b c
+          exact Reachable.react hp1 hp1 hlegal hip
+            (by simpa only [show p - 1 - 1 = p - 2 by omega,
+              show p - 1 + 1 = p by omega] using h.trans (add_comm _ _))
+      by_cases hbi : 0 < b ∧ b < q
       · by_cases hci : 0 < c ∧ c < r
         · exact hBCA a b c ha hap hbi.1 hbi.2 hci.1 hci.2
-        rcases (show a = 0 ∨ a = p by omega) with haz | haz <;> simp only [haz] at *
-        · apply Reachable.react (hABC 1 b c (by omega) (by omega) hbi.1 hbi.2 hc hcr)
-            (hABC 1 b c (by omega) (by omega) hbi.1 hbi.2 hc hcr) hlegal
-            (hv 2 b c (by omega) (by omega) hb hbq hc hcr
-              (Or.inl ⟨⟨by omega, by omega⟩, hbi⟩))
-          simpa using midpoint_a p q r 1 b c
-        · apply Reachable.react (hABC (p - 1) b c (by omega) (by omega) hbi.1 hbi.2 hc hcr)
-            (hABC (p - 1) b c (by omega) (by omega) hbi.1 hbi.2 hc hcr) hlegal
-            (hv (p - 2) b c (by omega) (by omega) hb hbq hc hcr
-              (Or.inl ⟨⟨by omega, by omega⟩, hbi⟩))
-          have h := midpoint_a p q r (p - 1) b c
-          simpa only [show p - 1 - 1 = p - 2 by omega, show p - 1 + 1 = p by omega] using h.trans (add_comm _ _)
+        exact hEdgeA
+          (hv 2 b c (by omega) (by omega) hb hbq hc hcr (Or.inl ⟨⟨by omega, by omega⟩, hbi⟩))
+          (hv (p - 2) b c (by omega) (by omega) hb hbq hc hcr (Or.inl ⟨⟨by omega, by omega⟩, hbi⟩))
+          (hABC 1 b c (by omega) (by omega) hbi.1 hbi.2 hc hcr)
+          (hABC (p - 1) b c (by omega) (by omega) hbi.1 hbi.2 hc hcr)
       · have hci : 0 < c ∧ c < r := by
           apply Classical.byContradiction
           intro hn
@@ -290,18 +284,13 @@ theorem every_valid_formula (p q r : ℤ) (hp : 3 ≤ p) (hq : 3 ≤ q) (hr : 2 
             rcases (show b = 0 ∨ b = q by omega) with hbz | hbz <;>
             rcases (show c = 0 ∨ c = r by omega) with hcz | hcz
           all_goals simp [parity, haz, hbz, hcz] at h0 h1 h2
-        rcases (show a = 0 ∨ a = p by omega) with haz | haz <;> simp only [haz] at *
-        · apply Reachable.react (hACB 1 b c (by omega) (by omega) hb hbq hci.1 hci.2)
-            (hACB 1 b c (by omega) (by omega) hb hbq hci.1 hci.2) hlegal
-            (hv 2 b c (by omega) (by omega) hb hbq hc hcr
-              (Or.inr (Or.inl ⟨⟨by omega, by omega⟩, hci⟩)))
-          simpa using midpoint_a p q r 1 b c
-        · apply Reachable.react (hACB (p - 1) b c (by omega) (by omega) hb hbq hci.1 hci.2)
-            (hACB (p - 1) b c (by omega) (by omega) hb hbq hci.1 hci.2) hlegal
-            (hv (p - 2) b c (by omega) (by omega) hb hbq hc hcr
-              (Or.inr (Or.inl ⟨⟨by omega, by omega⟩, hci⟩)))
-          have h := midpoint_a p q r (p - 1) b c
-          simpa only [show p - 1 - 1 = p - 2 by omega, show p - 1 + 1 = p by omega] using h.trans (add_comm _ _)
+        exact hEdgeA
+          (hv 2 b c (by omega) (by omega) hb hbq hc hcr
+            (Or.inr (Or.inl ⟨⟨by omega, by omega⟩, hci⟩)))
+          (hv (p - 2) b c (by omega) (by omega) hb hbq hc hcr
+            (Or.inr (Or.inl ⟨⟨by omega, by omega⟩, hci⟩)))
+          (hACB 1 b c (by omega) (by omega) hb hbq hci.1 hci.2)
+          (hACB (p - 1) b c (by omega) (by omega) hb hbq hci.1 hci.2)
   have hQR : P (binaryQR q r) := missing_binary p q r (by omega) hq hr
   rcases hf with hf | ⟨a, b, c, ha, hap, hb, hbq, hc, hcr, hpos, rfl⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
@@ -335,49 +324,45 @@ theorem Reachable.map {legal legal' : Formula → Prop} {feeds feeds' : List For
     apply Reachable.react ihx ihy (hl _ hz) (hl _ hw)
     rw [← hadd, ← hadd, balance]
 
-private def swap (f : Formula) : Formula := ![f 1, f 0, f 2]
-private def rotate (f : Formula) : Formula := ![f 1, f 2, f 0]
+private def swap01 (f : Formula) : Formula := ![f 1, f 0, f 2]
+private def cycle (f : Formula) : Formula := ![f 1, f 2, f 0]
 
-private theorem swap_valid {p q r : ℤ} {f : Formula} (h : Valid q p r f) :
-    Valid p q r (swap f) := by
+private theorem swap01_add (x y : Formula) : swap01 (x + y) = swap01 x + swap01 y := by
+  ext i; fin_cases i <;> rfl
+
+private theorem cycle_add (x y : Formula) : cycle (x + y) = cycle x + cycle y := by
+  ext i; fin_cases i <;> rfl
+
+private theorem swap01_valid {p q r : ℤ} {f : Formula} (h : Valid q p r f) :
+    Valid p q r (swap01 f) := by
   rcases h with h | ⟨a, b, c, ha, haq, hb, hbp, hc, hcr, hpos, rfl⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl | rfl | rfl | rfl | rfl
-    all_goals left; simp [swap, dimerP, dimerQ, dimerR, binaryPQ, binaryPR, binaryQR]
-  · have heq : swap (parity q p r a b c) = parity p q r b a c := by
-      ext i; fin_cases i <;> simp [swap, parity]
+    all_goals left; simp [swap01, dimerP, dimerQ, dimerR, binaryPQ, binaryPR, binaryQR]
+  · have heq : swap01 (parity q p r a b c) = parity p q r b a c := by
+      ext i; fin_cases i <;> simp [swap01, parity]
       all_goals ring
     refine Or.inr ⟨b, a, c, hb, hbp, ha, haq, hc, hcr, ?_, heq⟩
-    intro i
-    rw [← heq]
-    fin_cases i
-    · exact hpos 1
-    · exact hpos 0
-    · exact hpos 2
+    intro i; rw [← heq]
+    fin_cases i <;> [exact hpos 1; exact hpos 0; exact hpos 2]
 
-private theorem rotate_valid {p q r : ℤ} {f : Formula} (h : Valid r p q f) :
-    Valid p q r (rotate f) := by
+private theorem cycle_valid {p q r : ℤ} {f : Formula} (h : Valid r p q f) :
+    Valid p q r (cycle f) := by
   rcases h with h | ⟨a, b, c, ha, har, hb, hbp, hc, hcq, hpos, rfl⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl | rfl | rfl | rfl | rfl
-    all_goals left; simp [rotate, dimerP, dimerQ, dimerR, binaryPQ, binaryPR, binaryQR]
-  · have heq : rotate (parity r p q a b c) = parity p q r b c a := by
-      ext i; fin_cases i <;> simp [rotate, parity] <;> ring
+    all_goals left; simp [cycle, dimerP, dimerQ, dimerR, binaryPQ, binaryPR, binaryQR]
+  · have heq : cycle (parity r p q a b c) = parity p q r b c a := by
+      ext i; fin_cases i <;> simp [cycle, parity] <;> ring
     refine Or.inr ⟨b, c, a, hb, hbp, hc, hcq, ha, har, ?_, heq⟩
-    intro i
-    rw [← heq]
-    fin_cases i
-    · exact hpos 1
-    · exact hpos 2
-    · exact hpos 0
+    intro i; rw [← heq]
+    fin_cases i <;> [exact hpos 1; exact hpos 2; exact hpos 0]
 
 def feedPair (p q r : ℤ) (i : Fin 3) : List Formula :=
   ![[binaryPQ p q, binaryPR p r], [binaryPQ p q, binaryQR q r],
     [binaryPR p r, binaryQR q r]] i
 
-/-- Any two binary feeds suffice. The dimensions can be relabeled so that
-the possible prime 2 is r; no primality assumption is needed for this algebra. -/
-theorem every_valid_formula_from_any_pair (p q r : ℤ)
+private theorem every_valid_formula_from_any_pair (p q r : ℤ)
     (hp : 3 ≤ p) (hq : 3 ≤ q) (hr : 2 ≤ r) (pair : Fin 3)
     (f : Formula) (hf : Valid p q r f) :
     Reachable (Valid p q r) (feedPair p q r pair) f := by
@@ -385,27 +370,23 @@ theorem every_valid_formula_from_any_pair (p q r : ℤ)
     fin_cases pair
     · exact .feed (by simp [feedPair])
     · exact .feed (by simp [feedPair])
-    · have h := (missing_binary r p q hr hp (by omega)).map rotate
-        (by intro x y; ext i; fin_cases i <;> rfl)
-        (fun _ h => rotate_valid h)
-        (feeds' := feedPair p q r 2) (by
+    · have h := (missing_binary r p q hr hp (by omega)).map cycle cycle_add
+        (fun _ => cycle_valid) (feeds' := feedPair p q r 2) (by
           intro f hf
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
           rcases hf with rfl | rfl
-          all_goals apply Reachable.feed; simp [rotate, feedPair, binaryPQ, binaryPR, binaryQR])
-      simpa [rotate, binaryQR, binaryPQ] using h
+          all_goals apply Reachable.feed; simp [cycle, feedPair, binaryPQ, binaryPR, binaryQR])
+      simpa [cycle, binaryQR, binaryPQ] using h
   have hPR : Reachable (Valid p q r) (feedPair p q r pair) (binaryPR p r) := by
     fin_cases pair
     · exact .feed (by simp [feedPair])
-    · have h := (missing_binary q p r (by omega) hp hr).map swap
-        (by intro x y; ext i; fin_cases i <;> rfl)
-        (fun _ h => swap_valid h)
-        (feeds' := feedPair p q r 1) (by
+    · have h := (missing_binary q p r (by omega) hp hr).map swap01 swap01_add
+        (fun _ => swap01_valid) (feeds' := feedPair p q r 1) (by
           intro f hf
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
           rcases hf with rfl | rfl
-          all_goals apply Reachable.feed; simp [swap, feedPair, binaryPQ, binaryPR, binaryQR])
-      simpa [swap, binaryQR, binaryPR] using h
+          all_goals apply Reachable.feed; simp [swap01, feedPair, binaryPQ, binaryPR, binaryQR])
+      simpa [swap01, binaryQR, binaryPR] using h
     · exact .feed (by simp [feedPair])
   exact (every_valid_formula p q r hp hq hr f hf).map id (by intros; rfl)
     (fun _ h => h) (by
@@ -414,6 +395,53 @@ theorem every_valid_formula_from_any_pair (p q r : ℤ)
       rcases hf with rfl | rfl
       · exact hPQ
       · exact hPR)
+
+/-- Formula-level synthesis from any binary feed pair, for any three distinct
+dimensions `p, q, r ≥ 2` in any order (so `2` may sit in any coordinate). -/
+theorem every_valid_formula_unordered (p q r : ℕ)
+    (hp : 2 ≤ p) (hq : 2 ≤ q) (hr : 2 ≤ r)
+    (hpq : p ≠ q) (hpr : p ≠ r) (hqr : q ≠ r)
+    (pair : Fin 3) (f : Formula) (hf : Valid p q r f) :
+    Reachable (Valid p q r) (feedPair p q r pair) f := by
+  by_cases hp3 : 3 ≤ p
+  · by_cases hq3 : 3 ≤ q
+    · exact every_valid_formula_from_any_pair p q r
+        (by exact_mod_cast hp3) (by exact_mod_cast hq3) (by exact_mod_cast hr) pair f hf
+    · have hr3 : 3 ≤ r := by omega
+      -- `cycle ∘ swap01` swaps coordinates 1 and 2 (`(p, q, r) ↔ (p, r, q)`).
+      let swap12 : Formula → Formula := cycle ∘ swap01
+      have hswap12 : ∀ x : Formula, swap12 (swap12 x) = x := by
+        intro x; ext i; fin_cases i <;> rfl
+      have hvalid12 : ∀ {a b c : ℤ} {g : Formula}, Valid a c b g → Valid a b c (swap12 g) :=
+        fun h => cycle_valid (swap01_valid h)
+      have h := every_valid_formula_from_any_pair p r q
+        (by exact_mod_cast hp3) (by exact_mod_cast hr3) (by exact_mod_cast hq)
+        (![0, 2, 1] pair) (swap12 f) (hvalid12 hf)
+      have h' := h.map swap12 (fun x y => by simp [swap12, swap01_add, cycle_add])
+        (fun _ hg => hvalid12 hg) (feeds' := feedPair p q r pair) (by
+          intro g hg
+          apply Reachable.feed
+          fin_cases pair <;> simp [feedPair] at hg ⊢ <;> rcases hg with rfl | rfl <;>
+            simp [swap12, cycle, swap01, binaryPQ, binaryPR, binaryQR])
+      simpa only [hswap12] using h'
+  · have hq3 : 3 ≤ q := by omega
+    have hr3 : 3 ≤ r := by omega
+    -- `swap01 ∘ cycle` swaps coordinates 0 and 2 (`(p, q, r) ↔ (r, q, p)`).
+    let swap02 : Formula → Formula := swap01 ∘ cycle
+    have hswap02 : ∀ x : Formula, swap02 (swap02 x) = x := by
+      intro x; ext i; fin_cases i <;> rfl
+    have hvalid02 : ∀ {a b c : ℤ} {g : Formula}, Valid c b a g → Valid a b c (swap02 g) :=
+      fun h => swap01_valid (cycle_valid h)
+    have h := every_valid_formula_from_any_pair r q p
+      (by exact_mod_cast hr3) (by exact_mod_cast hq3) (by exact_mod_cast hp)
+      (![2, 1, 0] pair) (swap02 f) (hvalid02 hf)
+    have h' := h.map swap02 (fun x y => by simp [swap02, swap01_add, cycle_add])
+      (fun _ hg => hvalid02 hg) (feeds' := feedPair p q r pair) (by
+        intro g hg
+        apply Reachable.feed
+        fin_cases pair <;> simp [feedPair] at hg ⊢ <;> rcases hg with rfl | rfl <;>
+          simp [swap02, cycle, swap01, binaryPQ, binaryPR, binaryQR])
+    simpa only [hswap02] using h'
 
 /-- A multiset retains multiplicities while ignoring the ordering of a stock. -/
 inductive Step (legal : Formula → Prop) : Multiset Formula → Multiset Formula → Prop
@@ -425,7 +453,6 @@ inductive Chain (legal : Formula → Prop) : Multiset Formula → Multiset Formu
   | refl (stock) : Chain legal stock stock
   | step {a b c} : Step legal a b → Chain legal b c → Chain legal a c
 
-/-- Conservation is coordinatewise, so it conserves each element separately. -/
 theorem Step.conserves {legal : Formula → Prop} {a b : Multiset Formula}
     (h : Step legal a b) : a.sum = b.sum := by
   cases h with
@@ -489,14 +516,15 @@ theorem Reachable.batch {legal : Formula → Prop} {feeds : List Formula} {targe
       simpa only [Multiset.cons_add, Multiset.add_cons, Multiset.cons_swap] using
         (Chain.step (Step.replace x y z w (rx + ry) hz hw balance) (.refl _))
 
-/-- The generalized universal synthesis theorem, including finite stocks
-and byproducts, for the complete parity formula catalog. -/
-theorem universal_synthesis (p q r : ℤ) (hp : 3 ≤ p) (hq : 3 ≤ q) (hr : 2 ≤ r)
+/-- Generalized universal synthesis for the complete parity formula catalog. -/
+theorem universal_synthesis (p q r : ℕ)
+    (hp : 2 ≤ p) (hq : 2 ≤ q) (hr : 2 ≤ r)
+    (hpq : p ≠ q) (hpr : p ≠ r) (hqr : q ≠ r)
     (pair : Fin 3) (target : Formula) (ht : Valid p q r target) :
     ∃ initial final : Multiset Formula,
       (∀ f ∈ initial, f ∈ feedPair p q r pair) ∧
       Chain (Valid p q r) initial final ∧ target ∈ final :=
-  (every_valid_formula_from_any_pair p q r hp hq hr pair target ht).batch
+  (every_valid_formula_unordered p q r hp hq hr hpq hpr hqr pair target ht).batch
 
 /-- info: 'CyclicAtoms.UniversalSynthesis.universal_synthesis' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

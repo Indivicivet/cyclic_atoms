@@ -1,4 +1,4 @@
-import CyclicAtoms.PrimeGridCounting
+import CyclicAtoms.PrimeGrid
 
 namespace CyclicAtoms.PrimeGrid
 
@@ -15,8 +15,7 @@ private def rSlice (p q r : ℕ) (x : Fin p) : Fin q ↪ Line p q r where
   toFun y := .rLine x y
   inj' := by intro a b h; simpa using h
 
-/-- If p-lines are absent, every bond preserves x. Connectedness then forces
-exactly one complete q/r slice, not a disjoint union of binary molecules. -/
+/-- If `p`-lines are absent, connectedness confines `S` to a single `x`-slice. -/
 theorem binary_of_no_p {p q r : ℕ} (_hp : 0 < p) (hq : 0 < q) (hr : 0 < r)
     {S : Finset (Line p q r)} (hpair : Paired S) (hconn : Connected S)
     (hno : ∀ y z, .pLine y z ∉ S) :
@@ -26,8 +25,7 @@ theorem binary_of_no_p {p q r : ℕ} (_hp : 0 < p) (hq : 0 < q) (hr : 0 < r)
       (.qLine x z ∈ S) ↔ (.rLine x y ∈ S) := by
     have h := hpair.parity x y z
     have hn := hno y z
-    by_cases hQ : .qLine x z ∈ S <;> by_cases hR : .rLine x y ∈ S <;>
-      simp_all [Chemistry.bitXor]
+    by_cases hQ : .qLine x z ∈ S <;> by_cases hR : .rLine x y ∈ S <;> simp_all
   obtain ⟨l, hl⟩ := hconn.1
   have hex : ∃ x z, .qLine x z ∈ S := by
     cases l with
@@ -39,8 +37,8 @@ theorem binary_of_no_p {p q r : ℕ} (_hp : 0 < p) (hq : 0 < q) (hr : 0 < r)
       xcoord x l = s.1 := by
     cases l with
     | pLine y z => exact False.elim (hno y z hl)
-    | qLine u v => exact hs.1.symm
-    | rLine u v => exact hs.1.symm
+    | qLine _ _ => exact hs.1.symm
+    | rLine _ _ => exact hs.1.symm
   have hstep {l m : Line p q r} (h : Adj S l m) : xcoord x l = xcoord x m := by
     obtain ⟨hl, hm, s, hs, ht⟩ := h
     exact (hloc l hl s hs).trans (hloc m hm s ht).symm
@@ -62,16 +60,13 @@ theorem binary_of_no_p {p q r : ℕ} (_hp : 0 < p) (hq : 0 < q) (hr : 0 < r)
     subst u
     exact (hqr x v z).mp hxz
   have hPset : S.filter (fun l => match l with | .pLine _ _ => True | _ => False) = ∅ := by
-    ext l
-    cases l <;> simp [hno]
+    ext l; cases l <;> simp [hno]
   have hQset : S.filter (fun l => match l with | .qLine _ _ => True | _ => False) =
       Finset.univ.map (qSlice p q r x) := by
-    ext l
-    cases l <;> simp [qSlice, hQ, eq_comm]
+    ext l; cases l <;> simp [qSlice, hQ, eq_comm]
   have hRset : S.filter (fun l => match l with | .rLine _ _ => True | _ => False) =
       Finset.univ.map (rSlice p q r x) := by
-    ext l
-    cases l <;> simp [rSlice, hR, eq_comm]
+    ext l; cases l <;> simp [rSlice, hR, eq_comm]
   ext i
   fin_cases i
   · change (((S.filter (fun l => match l with | .pLine _ _ => True | _ => False)).card : ℕ) : ℤ) = 0
@@ -80,63 +75,6 @@ theorem binary_of_no_p {p q r : ℕ} (_hp : 0 < p) (hq : 0 < q) (hr : 0 < r)
     exact_mod_cast (congrArg Finset.card hQset).trans (by simp)
   · change (((S.filter (fun l => match l with | .rLine _ _ => True | _ => False)).card : ℕ) : ℤ) = q
     exact_mod_cast (congrArg Finset.card hRset).trans (by simp)
-
-def rotateLine (p q r : ℕ) : Line p q r ≃ Line q r p where
-  toFun
-    | .pLine y z => .rLine y z
-    | .qLine x z => .pLine z x
-    | .rLine x y => .qLine y x
-  invFun
-    | .pLine z x => .qLine x z
-    | .qLine y x => .rLine x y
-    | .rLine y z => .pLine y z
-  left_inv := by intro l; cases l <;> rfl
-  right_inv := by intro l; cases l <;> rfl
-
-def rotateSet {p q r : ℕ} (S : Finset (Line p q r)) : Finset (Line q r p) :=
-  S.map (rotateLine p q r).toEmbedding
-
-theorem rotate_paired {p q r : ℕ} {S : Finset (Line p q r)} (h : Paired S) :
-    Paired (rotateSet S) := by
-  classical
-  intro s
-  have heq : S.filter (fun l => covers (rotateLine p q r l) s) =
-      S.filter (fun l => covers l (s.2.2, s.1, s.2.1)) := by
-    ext l
-    cases l <;> simp [rotateLine, covers, and_comm]
-  simpa only [rotateSet, Finset.filter_map, Finset.card_map, Function.comp_def,
-    Equiv.toEmbedding_apply, heq] using
-    h (s.2.2, s.1, s.2.1)
-
-theorem rotate_connected {p q r : ℕ} {S : Finset (Line p q r)} (h : Connected S) :
-    Connected (rotateSet S) := by
-  classical
-  refine ⟨?_, ?_⟩
-  · obtain ⟨l, hl⟩ := h.1
-    exact ⟨rotateLine p q r l, Finset.mem_map.mpr ⟨l, hl, rfl⟩⟩
-  · intro l hl m hm
-    obtain ⟨a, ha, hla⟩ := Finset.mem_map.mp hl
-    obtain ⟨b, hb, hlb⟩ := Finset.mem_map.mp hm
-    rw [← hla, ← hlb]
-    apply (h.2 a ha b hb).lift (rotateLine p q r)
-    intro u v hadj
-    obtain ⟨hu, hv, s, hs, ht⟩ := hadj
-    refine ⟨Finset.mem_map.mpr ⟨u, hu, rfl⟩, Finset.mem_map.mpr ⟨v, hv, rfl⟩,
-      (s.2.1, s.2.2, s.1), ?_, ?_⟩
-    · cases u <;> simpa [rotateLine, covers, and_comm] using hs
-    · cases v <;> simpa [rotateLine, covers, and_comm] using ht
-
-theorem rotate_counts {p q r : ℕ} (S : Finset (Line p q r)) :
-    counts (rotateSet S) = ![counts S 1, counts S 2, counts S 0] := by
-  classical
-  ext i
-  fin_cases i
-  all_goals simp only [counts, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
-    Matrix.head_cons]
-  all_goals change ((_ : Finset (Line q r p)).card : ℤ) = ((_ : Finset (Line p q r)).card : ℤ)
-  all_goals congr 1
-  all_goals rw [rotateSet, Finset.filter_map, Finset.card_map]
-  all_goals congr 1; ext l; cases l <;> simp [rotateLine]
 
 theorem binary_of_no_q {p q r : ℕ} (hp : 0 < p) (hq : 0 < q) (hr : 0 < r)
     {S : Finset (Line p q r)} (hpair : Paired S) (hconn : Connected S)
@@ -150,12 +88,9 @@ theorem binary_of_no_q {p q r : ℕ} (hp : 0 < p) (hq : 0 < q) (hr : 0 < r)
   rw [rotate_counts] at h
   ext i
   fin_cases i
-  · have hi := congrFun h 2
-    simpa [UniversalSynthesis.binaryQR, UniversalSynthesis.binaryPR] using hi
-  · have hi := congrFun h 0
-    simpa [UniversalSynthesis.binaryQR, UniversalSynthesis.binaryPR] using hi
-  · have hi := congrFun h 1
-    simpa [UniversalSynthesis.binaryQR, UniversalSynthesis.binaryPR] using hi
+  · exact by simpa [UniversalSynthesis.binaryQR, UniversalSynthesis.binaryPR] using congrFun h 2
+  · exact by simpa [UniversalSynthesis.binaryQR, UniversalSynthesis.binaryPR] using congrFun h 0
+  · exact by simpa [UniversalSynthesis.binaryQR, UniversalSynthesis.binaryPR] using congrFun h 1
 
 theorem binary_of_no_r {p q r : ℕ} (hp : 0 < p) (hq : 0 < q) (hr : 0 < r)
     {S : Finset (Line p q r)} (hpair : Paired S) (hconn : Connected S)
@@ -169,15 +104,11 @@ theorem binary_of_no_r {p q r : ℕ} (hp : 0 < p) (hq : 0 < q) (hr : 0 < r)
   rw [rotate_counts] at h
   ext i
   fin_cases i
-  · have hi := congrFun h 2
-    simpa [UniversalSynthesis.binaryPR, UniversalSynthesis.binaryPQ] using hi
-  · have hi := congrFun h 0
-    simpa [UniversalSynthesis.binaryPR, UniversalSynthesis.binaryPQ] using hi
-  · have hi := congrFun h 1
-    simpa [UniversalSynthesis.binaryPR, UniversalSynthesis.binaryPQ] using hi
+  · exact by simpa [UniversalSynthesis.binaryPR, UniversalSynthesis.binaryPQ] using congrFun h 2
+  · exact by simpa [UniversalSynthesis.binaryPR, UniversalSynthesis.binaryPQ] using congrFun h 0
+  · exact by simpa [UniversalSynthesis.binaryPR, UniversalSynthesis.binaryPQ] using congrFun h 1
 
-/-- The complete formula classification for a paired connected set of
-coordinate lines. Repeated original atoms are handled separately as dimers. -/
+/-- Every paired, connected set of coordinate lines has a formula in `Valid p q r`. -/
 theorem valid_of_paired_connected {p q r : ℕ} (hp : 0 < p) (hq : 0 < q) (hr : 0 < r)
     {S : Finset (Line p q r)} (hpair : Paired S) (hconn : Connected S) :
     UniversalSynthesis.Valid p q r (counts S) := by
@@ -193,23 +124,14 @@ theorem valid_of_paired_connected {p q r : ℕ} (hp : 0 < p) (hq : 0 < q) (hr : 
         · exact_mod_cast weight_le γ
         · intro i
           rw [← mask_counts]
-          fin_cases i
-          · exact hP
-          · exact hQ
-          · exact hR
-      · have hno : ∀ x y, Line.rLine x y ∉ S := by
-          intro x y h
-          exact hR ((count_r_pos S).mpr ⟨x, y, h⟩)
+          fin_cases i <;> assumption
+      · have hno : ∀ x y, Line.rLine x y ∉ S := fun x y h => hR ((count_r_pos S).mpr ⟨x, y, h⟩)
         rw [binary_of_no_r hp hq hr hpair hconn hno]
         exact Or.inl (by simp)
-    · have hno : ∀ x z, Line.qLine x z ∉ S := by
-        intro x z h
-        exact hQ ((count_q_pos S).mpr ⟨x, z, h⟩)
+    · have hno : ∀ x z, Line.qLine x z ∉ S := fun x z h => hQ ((count_q_pos S).mpr ⟨x, z, h⟩)
       rw [binary_of_no_q hp hq hr hpair hconn hno]
       exact Or.inl (by simp)
-  · have hno : ∀ y z, Line.pLine y z ∉ S := by
-      intro y z h
-      exact hP ((count_p_pos S).mpr ⟨y, z, h⟩)
+  · have hno : ∀ y z, Line.pLine y z ∉ S := fun y z h => hP ((count_p_pos S).mpr ⟨y, z, h⟩)
     rw [binary_of_no_p hp hq hr hpair hconn hno]
     exact Or.inl (by simp)
 
