@@ -33,7 +33,7 @@ theorem every_molecule_with_elements (p q r : ℕ)
 
 ## `{3, 5, 7}` explicit-certificate specialization
 
-`CyclicAtoms.Geometry.every_molecule_with_elements357` in [GeometricSynthesis.lean](CyclicAtoms/GeometricSynthesis.lean) (with `every_molecule_with_exact_elements357` as a three-element corollary) gives the same conclusion for `{3, 5, 7}` using explicit `native_decide`-checked grid witnesses and 258 batch certificates ([Chemistry.lean](CyclicAtoms/Chemistry.lean), [Chemistry357.lean](CyclicAtoms/Chemistry357.lean), [Circle.lean](CyclicAtoms/Circle.lean), [GridLines.lean](CyclicAtoms/GridLines.lean), [GridAlignment.lean](CyclicAtoms/GridAlignment.lean), [Counting357.lean](CyclicAtoms/Counting357.lean), [GridWitness.lean](CyclicAtoms/GridWitness.lean), [GeometryWitness357.lean](CyclicAtoms/GeometryWitness357.lean)).
+While `GeneralSynthesis` proves existence abstractly via midpoint walks without `native_decide`, `CyclicAtoms.Geometry.every_molecule_with_elements357` in [GeometricSynthesis.lean](CyclicAtoms/GeometricSynthesis.lean) (with `every_molecule_with_exact_elements357` as a three-element corollary) verifies the shorter explicit batch certificates (≤ 46 steps) and grid witnesses for `{3, 5, 7}` using `native_decide` ([Chemistry.lean](CyclicAtoms/Chemistry.lean), [Chemistry357.lean](CyclicAtoms/Chemistry357.lean), [Circle.lean](CyclicAtoms/Circle.lean), [GridLines.lean](CyclicAtoms/GridLines.lean), [GridAlignment.lean](CyclicAtoms/GridAlignment.lean), [Counting357.lean](CyclicAtoms/Counting357.lean), [GridWitness.lean](CyclicAtoms/GridWitness.lean), [GeometryWitness357.lean](CyclicAtoms/GeometryWitness357.lean)).
 
 ## Toolchain and axioms
 
@@ -41,7 +41,7 @@ Pinned to Lean 4.19.0 and Mathlib v4.19.0:
 
 ```sh
 cd lean
-lake update   # once, to fetch dependencies
+lake exe cache get   # once, to fetch Mathlib oleans for the pinned manifest
 lake build
 lake env lean CyclicAtoms/GeneralSynthesis.lean
 lake env lean CyclicAtoms/GeometricSynthesis.lean

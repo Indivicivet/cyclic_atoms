@@ -44,7 +44,7 @@ Finally, each use of an intermediate can be prepared on fresh feed copies (conca
 
 ## Explicit `{3, 5, 7}` certificates
 
-For `{3, 5, 7}`, there are 86 molecular formulas (80 ternary, 3 binary, 3 dimer). [universal_synthesis.py](chemistry/universal_synthesis.py) generates explicit ordered `2→2` batches for all 258 `(feed pair, target)` combinations in [universal_synthesis.json](chemistry/output/universal_synthesis.json), independently checked in Lean by `Geometry.every_molecule_with_elements357` ([GeometricSynthesis.lean](lean/CyclicAtoms/GeometricSynthesis.lean)).
+While `GeneralSynthesis` proves existence abstractly via midpoint walks, [universal_synthesis.py](chemistry/universal_synthesis.py) generates shorter explicit ordered `2→2` batches (≤ 46 events) for all 258 `(feed pair, target)` combinations over `{3, 5, 7}` (86 formulas: 80 ternary, 3 binary, 3 dimer) in [universal_synthesis.json](chemistry/output/universal_synthesis.json), independently checked with `native_decide` by `Geometry.every_molecule_with_elements357` ([GeometricSynthesis.lean](lean/CyclicAtoms/GeometricSynthesis.lean)).
 
 | Feed pair | Three-element targets | Full catalog | Max events in certificates |
 |---|---:|---:|---:|
